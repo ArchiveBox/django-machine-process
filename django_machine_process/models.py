@@ -49,7 +49,9 @@ START_TIME_TOLERANCE = 5.0  # Seconds tolerance for start time matching
 
 
 def get_current_pid_namespace() -> str:
-    """Return the OS PID namespace that makes numeric PIDs meaningful."""
+    # Identify the local process ID namespace.
+    #
+    # Linux containers can assign the same process ID to different programs.
     try:
         return os.readlink("/proc/self/ns/pid")
     except OSError:
@@ -64,7 +66,7 @@ def canonical_binary_name(name: Any) -> str:
 
 
 class ModelWithHealthStats(models.Model):
-    """Mixin for models with health tracking fields."""
+    # Abstract Django model that counts successes and failures. Subclasses must supply a `modified_at` field.
 
     num_uses_failed = models.PositiveIntegerField(default=0)
     num_uses_succeeded = models.PositiveIntegerField(default=0)
@@ -78,11 +80,12 @@ class ModelWithHealthStats(models.Model):
 
     @property
     def health(self) -> int:
+        # Percentage of successful uses, rounded to a whole number. Returns zero before the first use.
         total = max(self.num_uses_failed + self.num_uses_succeeded, 1)
         return round((self.num_uses_succeeded / total) * 100)
 
     def increment_health_stats(self, success: bool):
-        """Atomically increment success or failure counter using F() expression."""
+        # Increment the success or failure count in the database. Reload the instance to see the new count.
         field = "num_uses_succeeded" if success else "num_uses_failed"
         type(self).objects.filter(pk=self.pk).update(
             **{
@@ -93,13 +96,9 @@ class ModelWithHealthStats(models.Model):
 
 
 def sanitize_machine_config(config: dict[str, Any] | None, *, lib_dir: str | Path | None = None) -> dict[str, Any]:
-    """Validate ``Machine.config`` in place.
-
-    Drops stale ``*_BINARY`` overrides whose path no longer exists (including
-    broken managed symlinks after uninstall or a lib_dir move). Existing
-    external paths are valid user overrides, regardless of ``lib_dir``.
-    Other settings pass through unchanged.
-    """
+    # Return a copy of machine settings without empty or missing `*_BINARY` paths.
+    #
+    # Bare command names and existing paths outside the library directory are preserved.
     if not isinstance(config, dict):
         return {}
 
@@ -130,6 +129,13 @@ class MachineManager(models.Manager):
 
 
 class Machine(ModelWithHealthStats):
+    """Subclass this model to identify the computer that runs each command.
+
+    Call `Machine.current()` before creating a process. On first use it looks up the host ID, creates a row
+    if needed and refreshes stale hardware and operating system details. Later calls reuse the cached row.
+    Use `current_readonly()` for a lookup without writes.
+    """
+
     emoji: str = "🖥️"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, unique=True)
@@ -176,12 +182,15 @@ class Machine(ModelWithHealthStats):
     def needs_recheck(self):
         return timezone.now() >= self.modified_at + timedelta(seconds=MACHINE_RECHECK_INTERVAL)
 
+    # api: ignore
     def reconcile_config(self):
-        """Reconcile external configuration before refreshing cached hardware details."""
+        """Override this method to apply external settings when the local machine is first loaded."""
 
     @classmethod
     def current_readonly(cls, *, fields: Iterable[str] | None = None) -> Self | None:
-        """Read the current machine without registration or writes."""
+        # Find the local machine without registering it.
+        #
+        # Returns `None` if absent. Supply field names to load only those fields and the machine identifier.
         guid = cls.get_host_guid()
         machines = cls.objects.filter(cls.identity_filter(guid))
         if fields is not None:
@@ -197,6 +206,9 @@ class Machine(ModelWithHealthStats):
 
     @classmethod
     def current(cls) -> Self:
+        # Get or register the local machine.
+        #
+        # The first call checks for stale hardware details and later calls reuse the cached instance.
         if cls._current is not None:
             return cls._current
 
@@ -271,6 +283,13 @@ class NetworkInterfaceManager(models.Manager):
 
 
 class NetworkInterface(ModelWithHealthStats):
+    """Subclass this model to record which network a machine used.
+
+    Call `NetworkInterface.current()` when a job needs the local and public IP addresses and DNS server. It
+    reuses the last known interface or detects and saves one. Pass `refresh=True` to check for changes once
+    cached details expire. Detection may contact an external service.
+    """
+
     emoji: str = "🌐"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, unique=True)
@@ -306,6 +325,9 @@ class NetworkInterface(ModelWithHealthStats):
 
     @classmethod
     def current(cls, refresh: bool = False) -> Self:
+        # Return the latest known interface for this machine.
+        #
+        # If none exists, discover it. Set `refresh=True` to repeat detection when the cached information is old.
         machine = cls._meta.get_field("machine").related_model.current()
         if cls._current and cls._current.machine_id == machine.id:
             if not refresh:
@@ -361,8 +383,12 @@ class NetworkInterface(ModelWithHealthStats):
 
 
 class BinaryManager(models.Manager.from_queryset(PagedQuerySet)):  # ty: ignore[unsupported-base]
+    # Look up program installations through `Binary.objects`.
+
     def get_valid_binary(self, name: str, machine: Machine | None = None) -> Binary | None:
-        """Get a valid Binary for the given name on the current machine, or None if not found."""
+        # Find the most recently updated record with that name and a saved path.
+        #
+        # Defaults to the current machine and returns `None` if no record matches.
         machine = machine or self.model._meta.get_field("machine").related_model.current()
         return (
             self.filter(
@@ -377,7 +403,11 @@ class BinaryManager(models.Manager.from_queryset(PagedQuerySet)):  # ty: ignore[
 
 
 class Binary(ModelWithHealthStats):
-    """Track installed binaries and pending installations per machine."""
+    """Subclass this model to track installed programs and pending installations per machine.
+
+    Link a `Process` to the specific program it ran. The path, version and checksum distinguish
+    installations, so older commands keep their original program details.
+    """
 
     emoji: str = "🔧"
 
@@ -450,16 +480,17 @@ class Binary(ModelWithHealthStats):
 
     @property
     def is_valid(self) -> bool:
-        """A binary is valid if it has a resolved path and is marked installed."""
+        # True when the record has a path and its status is installed.
         return bool(self.abspath) and self.status == self.StatusChoices.INSTALLED
 
     @property
     def can_install(self) -> bool:
+        # True when the record has a program name and installation providers.
         return bool(self.name and self.binproviders)
 
     @cached_property
     def binary_info(self) -> dict:
-        """Return info about the binary."""
+        # A cached dictionary of the program name, path, version, provider and installation status.
         return {
             "name": self.name,
             "abspath": self.abspath,
@@ -474,21 +505,11 @@ class Binary(ModelWithHealthStats):
 
     @classmethod
     def from_json(cls, record: dict[str, Any], overrides: dict[str, Any] | None = None):
-        """
-        Create/update Binary from JSON dict.
+        """Call after discovering a program or requesting installation.
 
-        Handles two cases:
-        1. From binaries.json: creates queued binary with name, binproviders, overrides
-        2. From hook output: updates binary with abspath, version, sha256, binprovider
-
-        Args:
-            record: JSON dict with 'name' and either:
-                    - 'binproviders', 'overrides' (from binaries.json)
-                    - 'abspath', 'version', 'sha256', 'binprovider' (from hook output)
-            overrides: Not used
-
-        Returns:
-            Binary instance or None
+        Pass a dictionary with `name` and either `abspath` for an installed program or `binproviders` to queue
+        installation. This creates or updates the local machine’s record and returns it, or returns `None` for
+        incomplete input.
         """
         name = canonical_binary_name(record.get("name"))
         if not name:
@@ -530,26 +551,16 @@ class Binary(ModelWithHealthStats):
         return binary
 
     def _allowed_binproviders(self) -> set[str] | None:
-        """Return the allowed binproviders for this binary, or None for wildcard."""
+        # Return the allowed binproviders for this binary, or None for wildcard.
         providers = str(self.binproviders or "").strip()
         if not providers or providers == "*":
             return None
         return {provider.strip() for provider in providers.split(",") if provider.strip()}
 
     def symlink_to_lib_bin(self, lib_bin_dir: str | Path) -> Path | None:
-        """
-        Symlink this binary into a derived lib/bin directory for human-facing convenience.
-
-        After a binary is installed by any binprovider (pip, npm, brew, apt, etc),
-        we can optionally expose a flat convenience directory for shell users.
-
-        Args:
-            lib_bin_dir: Path to the derived convenience bin dir (e.g., /data/lib/bin)
-
-        Returns:
-            Path to the created symlink, or None if symlinking failed
-
-        """
+        # Expose the program under its command name in the given directory.
+        #
+        # This can replace an existing file. Returns the resulting path or `None` on failure.
         import sys
         from pathlib import Path
 
@@ -609,14 +620,9 @@ class Binary(ModelWithHealthStats):
             return None
 
     def symlink_to_lib_bin_after_commit(self, lib_bin_dir: str | Path) -> None:
-        """
-        Symlink after the current DB transaction commits.
-
-        Binary rows are projections of provider/hook state and are allowed to be
-        updated directly, but filesystem writes must not run while an outer
-        transaction is still open. Refetch after commit so the symlink points at
-        the committed row, not a possibly-rolled-back in-memory value.
-        """
+        # Create the command link after the database transaction commits.
+        #
+        # Reload the saved path so rolled-back changes cannot affect the filesystem.
         binary_id = self.id
         lib_bin_path = Path(lib_bin_dir)
 
@@ -629,7 +635,7 @@ class Binary(ModelWithHealthStats):
 
 
 class ProcessEnv(DeferredAttribute):
-    """Keep Process.env lazy, including on a Process loaded by select_related()."""
+    # Keep Process.env lazy, including on a Process loaded by select_related().
 
     def __set__(self, instance, values):
         # A data descriptor also runs for non-deferred fields in __dict__.
@@ -737,26 +743,16 @@ class ProcessQuerySet(PagedQuerySet):
 
 
 class ProcessManager(models.Manager.from_queryset(ProcessQuerySet)):
+    # Find running programs through `Process.objects`.
+
     def current(self) -> Process:
-        """Get the Process record for the current OS process."""
+        # Get the Process record for the current OS process.
         return self.model.current()
 
     def get_by_pid(self, pid: int, machine: Machine | None = None) -> Process | None:
-        """
-        Find a Process by PID with proper validation against PID reuse.
-
-        IMPORTANT: PIDs are reused by the OS! This method:
-        1. Filters by machine (required - PIDs are only unique per machine)
-        2. Checks the PID namespace
-        3. Validates via psutil that start times match
-
-        Args:
-            pid: OS process ID
-            machine: Machine instance (defaults to current machine)
-
-        Returns:
-            Process if found and validated, None otherwise
-        """
+        # Look up a running process by its local operating system ID.
+        #
+        # Return `None` if the recorded start time does not match or the process cannot be verified.
         if not PSUTIL_AVAILABLE:
             return None
 
@@ -791,7 +787,12 @@ class ProcessManager(models.Manager.from_queryset(ProcessQuerySet)):
 
 
 class Process(models.Model):
-    """Track a command's lifecycle and its relationship to the OS process."""
+    """Subclass this model to store one row per command.
+
+    Before calling `launch()`, create a row with `machine`, a list of command arguments in `cmd` and a
+    separate working directory in `pwd` for the logs. Set `parent` to link related runs. Inspect `root`,
+    `ancestors` and `get_descendants()` to follow that history.
+    """
 
     _current = None
     pid_namespace_key = "_PID_NAMESPACE"
@@ -1031,20 +1032,18 @@ class Process(models.Model):
     # Properties that delegate to related objects
     @property
     def cmd_version(self) -> str:
-        """Get version from associated binary."""
+        # Version of the linked program, or an empty string when no program is linked.
         return self.binary.version if self.binary else ""
 
     @property
     def bin_abspath(self) -> str:
-        """Get absolute path from associated binary."""
+        # Path of the linked program, or an empty string when no program is linked.
         return self.binary.abspath if self.binary else ""
 
     def safe_update(self, update_fields: dict[str, Any], *, refresh: bool = True, extra_filter: dict[str, Any] | None = None) -> bool:
-        """
-        Compare-and-swap update for short Process scheduler writes.
-
-        Scheduler writes compare modified_at to avoid overwriting concurrent work.
-        """
+        # Write fields only if the row’s modification time still matches and any extra filters pass.
+        #
+        # Return whether the database accepted the update.
         values = dict(update_fields)
         values.setdefault("modified_at", timezone.now())
         queryset = type(self).objects.filter(pk=self.pk, modified_at=self.modified_at)
@@ -1059,7 +1058,9 @@ class Process(models.Model):
         return updated == 1
 
     def update_and_requeue(self, **kwargs) -> bool:
-        """Scheduler-facing wrapper around safe_update()."""
+        # Save changes only if `modified_at` and `retry_at` still match.
+        #
+        # Pass a new `retry_at` to schedule the next attempt.
         return self.safe_update(
             dict(kwargs),
             extra_filter={"retry_at": self.retry_at},
@@ -1074,7 +1075,7 @@ class Process(models.Model):
         worker_type: str = "",
         timeout: int | None = None,
     ) -> None:
-        """Record the current process role without changing ownership state elsewhere."""
+        # Mark the record as running, clear its retry time and save any supplied details about its role.
         updates = ["status", "retry_at", "modified_at"]
         self.status = self.StatusChoices.RUNNING
         self.retry_at = None
@@ -1100,11 +1101,11 @@ class Process(models.Model):
         self.save(update_fields=updates)
 
     def heartbeat(self) -> None:
-        """Keep a long-lived watcher visible in recent-process monitoring."""
+        # Update the modification time so monitors can see that a worker is still active.
         self.save(update_fields=["modified_at"])
 
     def mark_exited(self, *, exit_code: int = 0) -> None:
-        """Mark a foreground/internal process row exited after command cleanup."""
+        # Record the exit code and end time, then clear the retry time.
         if self.status == self.StatusChoices.EXITED and self.exit_code == exit_code:
             return
         self.status = self.StatusChoices.EXITED
@@ -1119,23 +1120,18 @@ class Process(models.Model):
 
     @classmethod
     def current_readonly(cls) -> Self | None:
-        """Return this process's registered identity without registration or probes."""
+        # Return the cached record for the current process, or `None` if it has not registered in this interpreter.
         if cls._current is not None and cls._current.pid == os.getpid():
             return cls._current
         return None
 
     @classmethod
     def current(cls) -> Self:
-        """
-        Get or create the Process record for the current OS process.
+        """Call from a running Python command to register the command itself.
 
-        Similar to Machine.current(), this:
-        1. Checks cache for existing Process with matching PID
-        2. Validates the cached Process is still valid (PID not reused)
-        3. Creates new Process if needed
-
-        IMPORTANT: Uses psutil to validate PID hasn't been reused.
-        PIDs are recycled by OS, so we compare start times.
+        The first call matches the process ID and start time against saved records or creates a row with the
+        command, machine and parent. Later calls reuse that record. Call `mark_exited()` on shutdown to save the
+        exit code and end time.
         """
 
         current_pid = os.getpid()
@@ -1234,16 +1230,14 @@ class Process(models.Model):
 
     @classmethod
     def _find_parent_process(cls, machine: Machine | None = None) -> Self | None:
-        """
-        Find the parent Process record by looking up PPID.
-
-        IMPORTANT: Validates against PID reuse by checking:
-        1. Same machine (PIDs are only unique per machine)
-        2. Start time matches OS process start time
-        3. Process is still RUNNING and recent
-
-        Returns None if parent is not a registered process.
-        """
+        # Find the parent Process record by looking up PPID.
+        #
+        # IMPORTANT: Validates against PID reuse by checking:
+        # 1. Same machine (PIDs are only unique per machine)
+        # 2. Start time matches OS process start time
+        # 3. Process is still RUNNING and recent
+        #
+        # Returns None if parent is not a registered process.
         if not PSUTIL_AVAILABLE:
             return None
 
@@ -1278,16 +1272,9 @@ class Process(models.Model):
 
     @classmethod
     def cleanup_stale_running(cls, machine: Machine | None = None) -> int:
-        """
-        Mark stale RUNNING processes as EXITED in the DB.
-
-        Processes are stale if:
-        - Status is RUNNING but OS process no longer exists
-        - A bounded HOOK or BINARY process exceeded its timeout plus a small grace margin
-        - A process in an unobservable PID namespace is older than PID_REUSE_WINDOW
-
-        Returns count of processes cleaned up.
-        """
+        # Mark stale process records as exited and return the number updated.
+        #
+        # Run this periodically on each machine to reconcile interrupted jobs.
         cleaned = 0
 
         # Top-level commands own their lifecycle and may run in another Docker
@@ -1345,7 +1332,7 @@ class Process(models.Model):
 
     @property
     def root(self) -> Self:
-        """Get the root process (CLI command) of this hierarchy."""
+        # The topmost recorded process in this family, or this process if it has no parent.
         proc = self
         while proc.parent_id:
             proc = proc.parent
@@ -1353,7 +1340,7 @@ class Process(models.Model):
 
     @property
     def ancestors(self) -> list[Self]:
-        """Get all ancestor processes from parent to root."""
+        # Recorded parents in order from the immediate parent to the root.
         ancestors = []
         proc = self.parent
         while proc:
@@ -1363,11 +1350,11 @@ class Process(models.Model):
 
     @property
     def depth(self) -> int:
-        """Get depth in the process tree (0 = root)."""
+        # Number of recorded parents between this process and the root. The root has depth zero.
         return len(self.ancestors)
 
     def get_descendants(self, include_self: bool = False):
-        """Get all descendant processes recursively."""
+        # Return a Django queryset of all recorded children and their descendants.
         if include_self:
             pks = [self.pk]
         else:
@@ -1386,7 +1373,7 @@ class Process(models.Model):
 
     @property
     def shares_pid_namespace(self) -> bool:
-
+        # True when the recorded machine and process ID namespace allow local process checks.
         machine_model = self._meta.get_field("machine").related_model
         machine = machine_model._current or machine_model.current_readonly(fields=("id", "guid"))
         if machine is None or self.machine_id != machine.id:
@@ -1396,22 +1383,9 @@ class Process(models.Model):
 
     @property
     def proc(self) -> psutil.Process | None:
-        """
-        Get validated psutil.Process for this record.
-
-        Returns psutil.Process ONLY if:
-        1. Process with this PID exists in OS
-        2. OS process start time matches our started_at (within tolerance)
-        3. Process is on current machine
-
-        Returns None if:
-        - PID doesn't exist (process exited)
-        - PID was reused by a different process (start times don't match)
-        - We're on a different machine than where process ran
-        - psutil is not available
-
-        This prevents accidentally matching a stale/recycled PID.
-        """
+        # The local `psutil.Process` matching this record, or `None` when unavailable.
+        #
+        # A recorded start time helps detect reused process IDs.
         if not PSUTIL_AVAILABLE:
             return None
 
@@ -1466,12 +1440,7 @@ class Process(models.Model):
 
     @property
     def is_running(self) -> bool:
-        """
-        Check if process is currently running via psutil.
-
-        More reliable than checking status field since it validates
-        the actual OS process exists and matches our record.
-        """
+        # Check the live local process. For a different machine or process ID namespace, use the saved status.
         if not self.shares_pid_namespace:
             return self.status == self.StatusChoices.RUNNING
 
@@ -1487,13 +1456,11 @@ class Process(models.Model):
         return proc.is_running()
 
     def is_alive(self) -> bool:
-        """
-        Alias for is_running, for compatibility with subprocess.Popen API.
-        """
+        # Alias for is_running, for compatibility with subprocess.Popen API.
         return self.is_running
 
     def get_memory_info(self) -> dict | None:
-        """Get memory usage if process is running."""
+        # Return resident and virtual memory in bytes as `rss` and `vms`, or `None` if unavailable.
         proc = self.proc
         if proc:
             try:
@@ -1504,7 +1471,7 @@ class Process(models.Model):
         return None
 
     def get_cpu_percent(self) -> float | None:
-        """Get CPU usage percentage if process is running."""
+        # Sample local CPU use for a tenth of a second. Return a percentage or `None` if unavailable.
         proc = self.proc
         if proc:
             try:
@@ -1514,7 +1481,7 @@ class Process(models.Model):
         return None
 
     def get_children_pids(self) -> list[int]:
-        """Get PIDs of child processes from OS (not DB)."""
+        # Return operating system IDs for all local descendants, including grandchildren.
         proc = self.proc
         if proc:
             try:
@@ -1529,7 +1496,7 @@ class Process(models.Model):
 
     @property
     def stdout_file(self) -> Path | None:
-        """Path to the exact hook log, or the legacy process runtime log."""
+        # Path to the standard output log, or `None` if no path or working directory is recorded.
         recorded = self.get_process_env_value(self.stdout_file_key)
         if isinstance(recorded, str) and recorded:
             return Path(recorded)
@@ -1538,7 +1505,7 @@ class Process(models.Model):
 
     @property
     def stderr_file(self) -> Path | None:
-        """Path to the exact hook log, or the legacy process runtime log."""
+        # Path to the standard error log, or `None` if no path or working directory is recorded.
         recorded = self.get_process_env_value(self.stderr_file_key)
         if isinstance(recorded, str) and recorded:
             return Path(recorded)
@@ -1550,16 +1517,7 @@ class Process(models.Model):
         return Path(self.pwd) if self.pwd else None
 
     def tail_stdout(self, lines: int = 50, follow: bool = False):
-        """
-        Tail stdout log file (like `tail` or `tail -f`).
-
-        Args:
-            lines: Number of lines to show (default 50)
-            follow: If True, follow the file and yield new lines as they appear
-
-        Yields:
-            Lines from stdout
-        """
+        # Yield recent lines of standard output. Use `follow=True` to keep waiting for new lines.
         if not self.stdout_file or not self.stdout_file.exists():
             return
 
@@ -1600,16 +1558,7 @@ class Process(models.Model):
                 return
 
     def tail_stderr(self, lines: int = 50, follow: bool = False):
-        """
-        Tail stderr log file (like `tail` or `tail -f`).
-
-        Args:
-            lines: Number of lines to show (default 50)
-            follow: If True, follow the file and yield new lines as they appear
-
-        Yields:
-            Lines from stderr
-        """
+        # Yield recent lines of standard error. Use `follow=True` to keep waiting for new lines.
         if not self.stderr_file or not self.stderr_file.exists():
             return
 
@@ -1650,33 +1599,21 @@ class Process(models.Model):
                 return
 
     def pipe_stdout(self, lines: int = 10, follow: bool = True):
-        """
-        Pipe stdout to sys.stdout.
-
-        Args:
-            lines: Number of initial lines to show
-            follow: If True, follow the file and print new lines as they appear
-        """
+        # Print the output log to standard output. Set `follow=False` to stop after the last existing line.
         import sys
 
         for line in self.tail_stdout(lines=lines, follow=follow):
             print(line, file=sys.stdout, flush=True)
 
     def pipe_stderr(self, lines: int = 10, follow: bool = True):
-        """
-        Pipe stderr to sys.stderr.
-
-        Args:
-            lines: Number of initial lines to show
-            follow: If True, follow the file and print new lines as they appear
-        """
+        # Print the error log to standard error. Set `follow=False` to stop after the last existing line.
         import sys
 
         for line in self.tail_stderr(lines=lines, follow=follow):
             print(line, file=sys.stderr, flush=True)
 
     def ensure_log_files(self) -> None:
-        """Ensure stdout/stderr log files exist for this process."""
+        # Ensure stdout/stderr log files exist for this process.
         runtime_dir = self.runtime_dir
         if not runtime_dir:
             return
@@ -1695,7 +1632,7 @@ class Process(models.Model):
             return
 
     def _build_env(self) -> dict:
-        """Build environment dict for subprocess, merging stored env with system."""
+        # Build environment dict for subprocess, merging stored env with system.
         import json
 
         env = os.environ.copy()
@@ -1718,16 +1655,11 @@ class Process(models.Model):
         return env
 
     def launch(self, background: bool = False, cwd: str | None = None, *, stdin: bytes | None = None) -> Self:
-        """
-        Spawn the subprocess and update this Process record.
+        """Run the saved command, record its process ID and start time, and return this record.
 
-        Args:
-            background: If True, don't wait for completion (for daemons/bg hooks)
-            cwd: Working directory for the subprocess (defaults to self.pwd)
-            stdin: Input bytes for a foreground process; communicate closes the pipe.
-
-        Returns:
-            self (updated with pid, started_at, etc.)
+        The default call waits for completion and saves `stdout`, `stderr` and `exit_code`. Use
+        `background=True` to return after startup, then call `poll()` or `wait()` to record completion. Only
+        foreground commands accept `stdin` bytes.
         """
         import subprocess
 
@@ -1807,18 +1739,9 @@ class Process(models.Model):
         return self
 
     def kill(self, signal_num: int = 15) -> bool:
-        """
-        Kill this process and update status.
-
-        Uses self.proc for safe killing - only kills if PID matches
-        our recorded process (prevents killing recycled PIDs).
-
-        Args:
-            signal_num: Signal to send (default SIGTERM=15)
-
-        Returns:
-            True if killed successfully, False otherwise
-        """
+        # Send a signal to the matching local process and mark it exited.
+        #
+        # Returns whether the signal was sent. The default signal is SIGTERM.
         if not self.shares_pid_namespace:
             return False
 
@@ -1852,21 +1775,16 @@ class Process(models.Model):
             return False
 
     def read_logs(self):
+        # Load existing log files into the instance’s `stdout` and `stderr` attributes without saving the row.
         if self.stdout_file and self.stdout_file.exists():
             self.stdout = self.stdout_file.read_text(errors="replace")
         if self.stderr_file and self.stderr_file.exists():
             self.stderr = self.stderr_file.read_text(errors="replace")
 
     def poll(self) -> int | None:
-        """
-        Check if process has exited and update status if so.
+        """Check a background command without waiting.
 
-        Cleanup when process exits:
-        - Copy stdout/stderr to DB (keep files for debugging)
-        - Delete PID file
-
-        Returns:
-            exit_code if exited, None if still running
+        Return `None` while it runs. On completion, save the logs, end time and exit code, then return the code.
         """
         if self.status == self.StatusChoices.EXITED:
             if self.exit_code == -1:
@@ -1904,17 +1822,10 @@ class Process(models.Model):
         return None  # Still running
 
     def wait(self, timeout: int | None = None) -> int:
-        """
-        Wait for process to exit, polling periodically.
+        """Wait for a background command and record its result through `poll()`.
 
-        Args:
-            timeout: Max seconds to wait (None = use self.timeout)
-
-        Returns:
-            exit_code
-
-        Raises:
-            TimeoutError if process doesn't exit in time
+        Return the exit code or raise `TimeoutError` when the limit in seconds expires. The default limit comes
+        from the process record.
         """
 
         timeout = timeout or self.timeout
@@ -1931,14 +1842,9 @@ class Process(models.Model):
             time.sleep(0.1)
 
     def terminate(self, graceful_timeout: float = 5.0) -> bool:
-        """
-        Gracefully terminate process: SIGTERM → wait → SIGKILL.
+        """Ask a local process to stop, then force it to exit after the timeout in seconds.
 
-        Args:
-            graceful_timeout: Seconds to wait after SIGTERM before SIGKILL
-
-        Returns:
-            True if process was terminated, False if already dead
+        Mark the row as exited and return whether the operation succeeded.
         """
         import signal
 
@@ -1987,18 +1893,9 @@ class Process(models.Model):
             return False
 
     def kill_tree(self, graceful_timeout: float = 2.0) -> int:
-        """
-        Kill this process and all its children (OS children, not DB children) in parallel.
-
-        Uses parallel polling approach - sends SIGTERM to all processes at once,
-        then polls all simultaneously with individual deadline tracking.
-
-        Args:
-            graceful_timeout: Seconds to wait after SIGTERM before SIGKILL
-
-        Returns:
-            Number of processes killed (including self)
-        """
+        # Stop this local process and its operating system descendants together.
+        #
+        # Allow `graceful_timeout` seconds before forcing exit and return the number stopped.
         import os
         import signal
 
@@ -2090,15 +1987,7 @@ class Process(models.Model):
             return killed_count
 
     def kill_children_db(self) -> int:
-        """
-        Kill all DB-tracked child processes (via parent FK).
-
-        Different from kill_tree() which uses OS children.
-        This kills processes created via Process.create(parent=self).
-
-        Returns:
-            Number of child Process records killed
-        """
+        # Stop direct children marked running in the database and return the number stopped.
         killed = 0
         for child in self.children.filter(status=self.StatusChoices.RUNNING):
             if child.terminate():
@@ -2111,17 +2000,7 @@ class Process(models.Model):
 
     @classmethod
     def get_running(cls, process_type: str | None = None, machine: Machine | None = None) -> QuerySet[Process]:
-        """
-        Get all running processes, optionally filtered by type.
-
-
-        Args:
-            process_type: Filter by TypeChoices (e.g., 'worker', 'hook')
-            machine: Filter by machine (defaults to current)
-
-        Returns:
-            QuerySet of running Process records
-        """
+        # Return records marked running on the selected machine. Defaults to the local machine.
         machine = machine or cls._meta.get_field("machine").related_model.current()
         qs = cls.objects.filter(
             machine=machine,
@@ -2133,25 +2012,14 @@ class Process(models.Model):
 
     @classmethod
     def get_running_count(cls, process_type: str | None = None, machine: Machine | None = None) -> int:
-        """
-        Get count of running processes.
-
-        """
+        # Count records marked running on the selected machine, optionally restricted to one process type.
         return cls.get_running(process_type=process_type, machine=machine).count()
 
     @classmethod
     def stop_all(cls, process_type: str | None = None, machine: Machine | None = None, graceful: bool = True) -> int:
-        """
-        Stop all running processes of a given type.
-
-        Args:
-            process_type: Filter by TypeChoices
-            machine: Filter by machine
-            graceful: If True, use terminate() (SIGTERM→SIGKILL), else kill()
-
-        Returns:
-            Number of processes stopped
-        """
+        # Stop matching processes on the selected machine and return the number stopped.
+        #
+        # By default, allow each process to shut down gracefully.
         stopped = 0
         for proc in cls.get_running(process_type=process_type, machine=machine):
             if graceful:
@@ -2164,18 +2032,16 @@ class Process(models.Model):
 
     @classmethod
     def get_next_worker_id(cls, process_type: str = "worker", machine: Machine | None = None) -> int:
-        """
-        Get the next available worker ID for spawning new workers.
-
-        Simply returns count of running workers of this type.
-
-        Args:
-            process_type: Worker type to count
-            machine: Machine to scope query
-
-        Returns:
-            Next available worker ID (0-indexed)
-        """
+        # Get the next available worker ID for spawning new workers.
+        #
+        # Simply returns count of running workers of this type.
+        #
+        # Args:
+        #     process_type: Worker type to count
+        #     machine: Machine to scope query
+        #
+        # Returns:
+        #     Next available worker ID (0-indexed)
         return cls.get_running_count(process_type=process_type, machine=machine)
 
 
@@ -2195,7 +2061,11 @@ class ConfigSetQuerySet(models.QuerySet):
 
 
 class ConfigSet(models.Model):
-    """Configuration overrides recorded by a process."""
+    """Subclass this model to keep an append-only history of the settings used by each run.
+
+    Use `from_config()` when settings change. Each new record identifies the process that saved it. Call
+    `get_config()` to rebuild earlier settings from saved values, even after defaults change.
+    """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children")
@@ -2267,7 +2137,11 @@ class ConfigSet(models.Model):
 
     @classmethod
     def from_config(cls, config: dict, *, created_from_label: str, created_from=None, parent: ConfigSet | None = None) -> Self:
-        """Record only the differences from a complete, resolved parent configuration."""
+        """Pass all current settings and a label identifying their source.
+
+        If you supply a parent, this saves only changed values and the names of removed keys. It excludes keys
+        marked sensitive and returns the new record.
+        """
         inherited = parent.get_config() if parent is not None else {}
         return cls.objects.create(
             parent=parent,
@@ -2278,7 +2152,7 @@ class ConfigSet(models.Model):
         )
 
     def get_config(self) -> dict:
-        """Resolve historical values without consulting live settings or defaults."""
+        # Rebuild the saved configuration by applying overrides and removals in order from the root.
         # Read saved values because callers may have edited a dict in memory.
         db = connections[self._state.db or "default"]
         # One query for any depth. Cast JSON to text so SQLite and PostgreSQL

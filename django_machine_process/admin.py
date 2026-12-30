@@ -94,7 +94,7 @@ class MachineModelAdmin(admin.ModelAdmin):
         return form
 
     def machine_diagram(self, request, obj, *, provider=False):
-        """Follow recorded relations only. A process can have no known binary."""
+        # Follow recorded relations only. A process can have no known binary.
 
         from django_admin_change_form.admin import related_preview
 
@@ -160,6 +160,8 @@ class MachineModelAdmin(admin.ModelAdmin):
 
 
 class MachineAdmin(MachineModelAdmin):
+    # Register with your `Machine` model to inspect hostnames, hardware, operating systems and IP addresses.
+
     list_display = (
         "id_display",
         "created_at",
@@ -297,6 +299,8 @@ class MachineAdmin(MachineModelAdmin):
 
 
 class NetworkInterfaceAdmin(admin.ModelAdmin):
+    # Register with `NetworkInterface` to see each machine’s network addresses and DNS server.
+
     list_display = (
         "id",
         "created_at",
@@ -403,6 +407,8 @@ class NetworkInterfaceAdmin(admin.ModelAdmin):
 
 
 class BinaryAdmin(MachineModelAdmin):
+    # Register with `Binary` to search installed programs by name, version, path, provider or checksum.
+
     if MachineModelAdmin.diagrams:
         change_list_template = "django_machine_process/change_list.html"
     list_display = ("id", "created_at", "machine_info", "name", "binprovider", "version", "abspath", "sha256", "status", "health_display")
@@ -476,7 +482,7 @@ class BinaryAdmin(MachineModelAdmin):
 
 
 class ProcessExitCodeFilter(admin.AllValuesFieldListFilter):
-    """Keep exact exit-code URLs without enumerating the process history."""
+    # Keep exact exit-code URLs without enumerating the process history.
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -516,6 +522,10 @@ class ProcessChangeList(ChangeList):
 
 
 class ProcessAdmin(MachineModelAdmin):
+    # Register with `Process` to search command history, view output and stop running processes.
+    #
+    # Restrict access to trusted operators.
+
     list_related = ()
     list_deferred = ()
     env_to_dotenv_text = staticmethod(env_to_dotenv_text)

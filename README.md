@@ -107,3 +107,119 @@ INSTALLED_APPS += ["django_admin_change_form"]
 ![Programs found on the machine's PATH with their versions and recent process IDs](docs/images/provider.png)
 
 🔗 [Django abstract models](https://docs.djangoproject.com/en/6.0/topics/db/models/#abstract-base-classes) · [Python subprocess](https://docs.python.org/3/library/subprocess.html) · psutil ([PyPI](https://pypi.org/project/psutil/), [GitHub](https://github.com/giampaolo/psutil)) · abxpkg ([PyPI](https://pypi.org/project/abxpkg/), [GitHub](https://github.com/ArchiveBox/abxpkg)) · [Model integration](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/machine/models.py) · [Admin integration](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/machine/admin.py)
+
+## API Reference
+
+[`Machine`](#machine) · [`NetworkInterface`](#networkinterface) · [`Binary`](#binary) · [`Process`](#process) · [`ConfigSet`](#configset)
+
+### `Machine`
+
+[`from django_machine_process.models import Machine`](django_machine_process/models.py#L131)
+
+Subclass this model to identify the computer that runs each command.
+
+Call `Machine.current()` before creating a process. On first use it looks up the host ID, creates a row
+if needed and refreshes stale hardware and operating system details. Later calls reuse the cached row.
+Use `current_readonly()` for a lookup without writes.
+
+### `NetworkInterface`
+
+[`from django_machine_process.models import NetworkInterface`](django_machine_process/models.py#L285)
+
+Subclass this model to record which network a machine used.
+
+Call `NetworkInterface.current()` when a job needs the local and public IP addresses and DNS server. It
+reuses the last known interface or detects and saves one. Pass `refresh=True` to check for changes once
+cached details expire. Detection may contact an external service.
+
+### `Binary`
+
+[`from django_machine_process.models import Binary`](django_machine_process/models.py#L405)
+
+Subclass this model to track installed programs and pending installations per machine.
+
+Link a [`Process`](#process) to the specific program it ran. The path, version and checksum distinguish
+installations, so older commands keep their original program details.
+
+#### `Binary.from_json`
+
+Call after discovering a program or requesting installation.
+
+Pass a dictionary with `name` and either `abspath` for an installed program or `binproviders` to queue
+installation. This creates or updates the local machine’s record and returns it, or returns `None` for
+incomplete input.
+
+`from_json(record: dict[str, Any], overrides: dict[str, Any] | None = None)`
+
+### `Process`
+
+[`from django_machine_process.models import Process`](django_machine_process/models.py#L789)
+
+Subclass this model to store one row per command.
+
+Before calling [`launch()`](#processlaunch), create a row with `machine`, a list of command arguments in `cmd` and a
+separate working directory in `pwd` for the logs. Set `parent` to link related runs. Inspect `root`,
+`ancestors` and `get_descendants()` to follow that history.
+
+#### `Process.current`
+
+Call from a running Python command to register the command itself.
+
+The first call matches the process ID and start time against saved records or creates a row with the
+command, machine and parent. Later calls reuse that record. Call `mark_exited()` on shutdown to save the
+exit code and end time.
+
+`current() -> Self`
+
+#### `Process.launch`
+
+Run the saved command, record its process ID and start time, and return this record.
+
+The default call waits for completion and saves `stdout`, `stderr` and `exit_code`. Use
+`background=True` to return after startup, then call [`poll()`](#processpoll) or [`wait()`](#processwait) to record completion. Only
+foreground commands accept `stdin` bytes.
+
+`launch(background=False, cwd=None, *, stdin=None)`
+
+#### `Process.poll`
+
+Check a background command without waiting.
+
+Return `None` while it runs. On completion, save the logs, end time and exit code, then return the code.
+
+`poll() -> int | None`
+
+#### `Process.wait`
+
+Wait for a background command and record its result through [`poll()`](#processpoll).
+
+Return the exit code or raise `TimeoutError` when the limit in seconds expires. The default limit comes
+from the process record.
+
+`wait(timeout: int | None = None) -> int`
+
+#### `Process.terminate`
+
+Ask a local process to stop, then force it to exit after the timeout in seconds.
+
+Mark the row as exited and return whether the operation succeeded.
+
+`terminate(graceful_timeout: float = 5.0) -> bool`
+
+### `ConfigSet`
+
+[`from django_machine_process.models import ConfigSet`](django_machine_process/models.py#L2063)
+
+Subclass this model to keep an append-only history of the settings used by each run.
+
+Use [`from_config()`](#configsetfrom_config) when settings change. Each new record identifies the process that saved it. Call
+`get_config()` to rebuild earlier settings from saved values, even after defaults change.
+
+#### `ConfigSet.from_config`
+
+Pass all current settings and a label identifying their source.
+
+If you supply a parent, this saves only changed values and the names of removed keys. It excludes keys
+marked sensitive and returns the new record.
+
+`from_config(config, *, created_from_label, created_from=None, parent=None)`

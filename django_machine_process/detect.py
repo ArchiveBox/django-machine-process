@@ -40,10 +40,14 @@ def cgroup_paths() -> list[Path]:
 def cpu_load_percent(load: float, capacity: float) -> float:
     # One runnable task per available core is 100%. Keep fractional quotas
     # and excess demand intact until the UI rounds the displayed percentage.
+    # Express load relative to available CPU capacity. A result above 100 means demand exceeds capacity.
     return 100 * load / capacity
 
 
 def cpu_capacity() -> float:
+    # Return the number of CPU cores available to the process.
+    #
+    # Linux CPU affinity and quotas can limit this to a fraction of a core.
     cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
     for path in cgroup_paths():
         try:
@@ -160,12 +164,9 @@ def _disk_io(data_dir: Path, stats: dict[str, Any], previous: dict[str, Any] | N
 
 
 def get_live_system_stats(data_dir: Path, *, subdir: str | None = None, previous: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Cheap OS counters for the background progress sampler, never a request probe.
-
-    No process walk, subprocess, disk traversal, blocking CPU sample, or writes.
-    I/O rates are deltas between samples; their first observation is unknown.
-    Host counters are labelled as such; container RAM headroom is also reported.
-    """
+    # Sample CPU, memory and disk use for a background monitor.
+    #
+    # Pass the previous result to calculate changes such as disk transfer rates.
     sampled_at = time.time()
     stats: dict[str, Any] = {"sampled_at": sampled_at, "io": None}
     try:
@@ -380,6 +381,9 @@ def get_dns_server(*, env_root=None) -> str:
 
 
 def get_host_network(*, env_root=None) -> dict[str, Any]:
+    # Find the active network interface and its local, public and DNS addresses.
+    #
+    # Public IP detection can contact external services.
     default_gateway_local_ip = get_local_ip()
     gateways = psutil.net_if_addrs()
 
@@ -404,6 +408,7 @@ def get_host_network(*, env_root=None) -> dict[str, Any]:
 
 
 def get_os_info() -> dict[str, Any]:
+    # Return operating system and architecture details for a machine record.
     os_release = platform.release()
     if platform.system().lower() == "darwin":
         os_release = "macOS " + platform.mac_ver()[0]
@@ -426,14 +431,16 @@ def get_os_info() -> dict[str, Any]:
 
 
 def read_pressure(path: Path, signal: str) -> tuple[int, float]:
-    """Read cumulative stall time and the kernel's ten-second pressure average."""
+    # Read a Linux pressure file for `some` or `full` stalls.
+    #
+    # Return total stalled microseconds and the ten-second average percentage.
     line = next(line for line in path.read_text().splitlines() if line.startswith(f"{signal} "))
     fields = dict(field.split("=", 1) for field in line.split()[1:])
     return int(fields["total"]), float(fields["avg10"])
 
 
 def get_host_stats(*, package_dir=PACKAGE_DIR, tmp_dir: str | None = None) -> dict[str, Any]:
-
+    # Collect machine statistics, including CPU, memory and disk space for program and temporary files.
     global _host_cpu_sample
 
     try:
@@ -496,6 +503,9 @@ def get_host_stats(*, package_dir=PACKAGE_DIR, tmp_dir: str | None = None) -> di
 
 
 def get_host_guid() -> str:
+    # Return a machine identifier derived from the system ID and processor architecture.
+    #
+    # If the system ID is unavailable, the hostname takes its place.
     import hashlib
 
     try:

@@ -46,15 +46,25 @@ def test_process_admin(live_server, tmp_path, screenshots):
     with sync_playwright() as driver:
         browser = driver.chromium.launch()
         page = browser.new_page(viewport={"width": 1680, "height": 650})
-        assert page.goto(live_server.url + reverse("admin:jobs_process_changelist")).ok
+        process_list = live_server.url + reverse("admin:jobs_process_changelist")
+        assert page.goto(process_list).ok
         page.get_by_label("Username:").fill(user.username)
         page.get_by_label("Password:").fill(password)
         page.get_by_role("button", name="Log in").click()
+        # The rows can paint before Django's actions.js binds Select all on
+        # DOMContentLoaded. Wait for the redirected change list to finish loading.
+        page.wait_for_url(process_list, wait_until="load")
         rows = page.locator("#result_list tbody tr")
         expect(rows).to_have_count(4)
         page.locator("#action-toggle").check()
         expect(rows.locator("input:checked")).to_have_count(4)
+        expect(page.locator(".action-counter")).to_have_text("4 of 4 selected")
+        if screenshots:
+            page.mouse.move(0, 0)
+            page.screenshot(path=screenshots / "selected.png", full_page=True)
         page.locator("#action-toggle").uncheck()
+        expect(rows.locator("input:checked")).to_have_count(0)
+        expect(page.locator(".action-counter")).to_have_text("0 of 4 selected")
         if screenshots:
             page.mouse.move(0, 0)
             page.screenshot(path=screenshots / "processes.png", full_page=True)

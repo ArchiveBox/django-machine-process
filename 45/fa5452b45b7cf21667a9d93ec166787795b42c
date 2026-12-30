@@ -1,0 +1,94 @@
+tests/test_configset.py
+  s_4d5480e7cb9b7a::t_f9f85ed04dce49 3
+  s_4d5480e7cb9b7a::t_629b1b46f40f59 1-2,4-81
+django_machine_process/detect.py
+  s_4d5480e7cb9b7a::t_55be18df17c5a1 2-3,5,9,11-13,16
+  s_4d5480e7cb9b7a::t_a43381b685ab13 1,4,6-8,10,14-15,17-56,58-64,71-97,100-103,105-148,160-161,163-164,166-204,206-213,215-319,322-350,357-360,362-499,501-505
+  s_4d5480e7cb9b7a::t_e8f2bcfef07e9a 104,149-159
+  s_4d5480e7cb9b7a::t_2d338cd3b06512 98-99,162,165,205,214,361
+  s_4d5480e7cb9b7a::t_77a7407653289f 57,65-70,320-321,353-354,500
+  s_4d5480e7cb9b7a::t_23a6552e0dde41 351-352,355-356
+README.md
+  s_4d5480e7cb9b7a::t_86d9c59a015d19 1
+  s_4d5480e7cb9b7a::t_6834bed6399f69 2-109
+django_machine_process/env_util.py
+  s_4d5480e7cb9b7a::t_77a7407653289f 20-21
+  s_4d5480e7cb9b7a::t_55be18df17c5a1 1-19,22-50
+django_machine_process/admin.py
+  s_4d5480e7cb9b7a::t_b4d6defbc82a8c 294-765
+  s_4d5480e7cb9b7a::t_1dfe6b41c9d4cb 1-293,766-810
+django_machine_process/templates/django_machine_process/change_list.html
+  s_4d5480e7cb9b7a::t_2038f89c3c0b92 3
+  s_4d5480e7cb9b7a::t_f9e3b8b486cf5d 1-2,4-19
+tests/test_admin.py
+  s_4d5480e7cb9b7a::t_2038f89c3c0b92 1-82
+  s_8416677980e302::t_4717b86f25a36f 83-86
+LICENSE
+  s_4d5480e7cb9b7a::t_86d9c59a015d19 1-21
+pyproject.toml
+  s_4d5480e7cb9b7a::t_86d9c59a015d19 1-40
+  s_8416677980e302::t_5c33becee2a52e 41-43
+tests/test_machine_models.py
+  s_4d5480e7cb9b7a::t_f9f85ed04dce49 5-10
+  s_4d5480e7cb9b7a::t_3140a91ec94bcf 1-4,11-420
+tests/test_process_poll_metadata.py
+  s_4d5480e7cb9b7a::t_f9f85ed04dce49 10
+  s_4d5480e7cb9b7a::t_9acc50cdbe966d 1-9,11-104
+tests/settings.py
+  s_4d5480e7cb9b7a::t_b4d6defbc82a8c 42-45
+  s_4d5480e7cb9b7a::t_f8ea4b5135d40a 1-41
+tests/conftest.py
+  s_4d5480e7cb9b7a::t_f9f85ed04dce49 3-9
+  s_4d5480e7cb9b7a::t_02c18baa1a700e 1-2,10-34
+django_machine_process/static/django_machine_process/change_form.css
+  s_4d5480e7cb9b7a::t_2038f89c3c0b92 5,20-21,36,48,54,57,59,65,78,93,98,101,107,117-118,123-124,128-166
+  s_4d5480e7cb9b7a::t_309fa1a95963b9 1-4,6-19,22-35,37-47,49-53,55-56,58,60-64,66-77,79-92,94-97,99-100,102-106,108-116,119-122,125-127
+.gitignore
+  s_4d5480e7cb9b7a::t_86d9c59a015d19 1-7
+django_machine_process/models.py
+  s_4d5480e7cb9b7a::t_55be18df17c5a1 1-49,51-58,60-94,96-100,102-251,253-258,261-265,267-305,307-380,382-424,430-475,477-492,494-500,502-576,578-629,631-730,740-794,796-799,801-814,816-1014,1017-1018,1020-1039,1041-1149,1151-1887,1889-2174,2176-2214,2216-2304
+  s_4d5480e7cb9b7a::t_77a7407653289f 50,259-260,266,306,381,425-429,476,630,795,800,815,1015-1016,1888,2175,2215
+  s_4d5480e7cb9b7a::t_2d338cd3b06512 59,95,101,252,493,577,1019,1150
+  s_4d5480e7cb9b7a::t_2038f89c3c0b92 1040
+  s_4d5480e7cb9b7a::t_765532dc4383c9 501,731-739
+tests/jobs/models.py
+  s_4d5480e7cb9b7a::t_f9f85ed04dce49 3
+  s_4d5480e7cb9b7a::t_bbf18fe4b45a56 1-2,4-21
+tests/jobs/admin.py
+  s_4d5480e7cb9b7a::t_f9f85ed04dce49 2-5
+  s_4d5480e7cb9b7a::t_d20aa811671659 1,6-10
+.github/workflows/tests.yml
+  s_4d5480e7cb9b7a::t_becc9227d112ab 1-58
+django_machine_process/templates/django_machine_process/change_diagram.html
+  s_4d5480e7cb9b7a::t_479f45eb5802d9 1-84
+django_machine_process/templates/django_machine_process/change_form.html
+  s_4d5480e7cb9b7a::t_7101404bf97d42 1-19
+tests/urls.py
+  s_4d5480e7cb9b7a::t_63422a82181119 1-5
+uv.lock
+  s_4d5480e7cb9b7a::t_277afc085d038c 1-664
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "45fa5452b45b7cf21667a9d93ec166787795b42c",
+  "prompts": {},
+  "sessions": {
+    "s_4d5480e7cb9b7a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5b7-d087-7771-acaf-9a46e7b66d73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    },
+    "s_8416677980e302": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c49f-15a8-77f2-a3e0-aab440e165cc",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}

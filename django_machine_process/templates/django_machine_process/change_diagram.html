@@ -1,0 +1,84 @@
+  {% partialdef related %}
+    <div class="admin-node admin-related">
+      {% if kind == "provider" %}{% include "django_admin_change_form/change_diagram.html#provider_icon" %}
+      {% elif kind == "binary" %}{% with terminal=True %}{% include "django_admin_change_form/change_diagram.html#display" %}{% endwith %}
+      {% elif kind == "process" %}{% include "django_admin_change_form/change_diagram.html#process_icon" %}
+      {% endif %}
+      <div>
+        <span>{{ label }}<a class="ab-count" href="{{ related.url }}" aria-label="View all {{ label }} records">{{ related.items|length }}{% if related.more %}+{% endif %}</a></span>
+        {% for item in related.items %}
+          {% if kind == "provider" %}
+            <a class="ab-item" href="{{ related.url }}&amp;binprovider={{ item|urlencode }}">{{ item }}</a>
+          {% elif kind == "binary" %}
+            <a class="ab-item" href="{% url binary_url item.pk %}" title="{{ item.name }} {{ item.version }}">{{ item.name }}</a>
+          {% elif kind == "process" %}
+            <a class="ab-item" href="{% url process_url item.pk %}" title="{{ item.get_process_type_display }} · {{ item.get_status_display }}"><i class="{{ item.status }}"></i>{% if item.pid %}PID {{ item.pid }}{% else %}{{ item.pk|stringformat:"s"|slice:"-8:" }}{% endif %}</a>
+          {% endif %}
+        {% empty %}<strong>—</strong>{% endfor %}
+      </div>
+    </div>
+  {% endpartialdef %}
+  {% partialdef binary %}
+    {% if d.binaries %}
+      {% with related=d.binaries kind="binary" label="Binary" %}{% partial related %}{% endwith %}
+    {% else %}
+    <a class="admin-node" {% if d.current == "binary" %}aria-current="page"{% elif d.binary %}href="{% url binary_url d.binary.pk %}"{% endif %}>
+      {% with terminal=True %}{% include "django_admin_change_form/change_diagram.html#display" %}{% endwith %}
+      <div>
+        <span>Binary</span>
+        <strong>{{ d.binary.name|default:"—" }}</strong>
+        {% if binary_title and d.binary %}<small title="{{ binary_title }}">{{ binary_subtitle }}</small>{% else %}<small>{{ d.binary.version }}</small>{% endif %}
+      </div>
+    </a>
+    {% endif %}
+  {% endpartialdef %}
+  {% partialdef process %}
+    {% if d.processes %}
+      {% with related=d.processes kind="process" label="Process" %}{% partial related %}{% endwith %}
+    {% else %}
+    <a class="admin-node" {% if d.current == "process" %}aria-current="page"{% elif d.process %}href="{% url process_url d.process.pk %}"{% endif %}>
+      {% include "django_admin_change_form/change_diagram.html#process_icon" %}
+      <div><span>Process</span><strong>{% if d.process.pid %}PID {{ d.process.pid }}{% else %}{{ d.process.pk|stringformat:"s"|slice:"-8:"|default:"—" }}{% endif %}</strong><small>{{ d.process.get_status_display }}</small></div>
+    </a>
+    {% endif %}
+  {% endpartialdef %}
+    <a class="admin-node" {% if d.current == "machine" %}aria-current="page"{% elif d.machine %}href="{% url machine_url d.machine.pk %}"{% endif %}>
+      {% include "django_admin_change_form/change_diagram.html#drives" %}
+      <div><span>Machine</span><strong>{{ d.machine.hostname|default:"—" }}</strong></div>
+    </a>
+    {% include "django_admin_change_form/change_diagram.html#connector" %}
+    {% if d.providers %}
+      {% with related=d.providers kind="provider" label="Provider" %}{% partial related %}{% endwith %}
+    {% else %}
+    <a class="admin-node" {% if d.current == "provider" %}aria-current="page"{% elif d.provider_url %}href="{{ d.provider_url }}"{% endif %}>
+      {% include "django_admin_change_form/change_diagram.html#provider_icon" %}
+      <div><span>Provider</span><strong>{{ d.provider|default:"—" }}</strong></div>
+    </a>
+    {% endif %}
+    {% include "django_admin_change_form/change_diagram.html#connector" %}
+    {% partial binary %}
+    {% include "django_admin_change_form/change_diagram.html#connector" %}
+    {% partial process %}
+    {% if d.subprocesses %}
+      <div class="ab-process-tree">
+        <strong>Subprocesses</strong>
+        {% partialdef process_link %}
+          <a href="{% url process_url item.pk %}">
+            <i class="{{ item.status }}"></i>{{ item.get_process_type_display }}
+            <code>{% if item.pid %}PID {{ item.pid }}{% else %}{{ item.pk|stringformat:"s"|slice:"-8:" }}{% endif %}</code>
+            <small>{{ item.get_status_display }}</small>
+          </a>
+        {% endpartialdef %}
+        <ul>
+          {% for child, descendants in d.subprocesses %}
+            <li>
+              {% with item=child %}{% partial process_link %}{% endwith %}
+              {% if descendants %}
+                <ul>{% for item in descendants %}<li>{% partial process_link %}</li>{% endfor %}</ul>
+              {% endif %}
+            </li>
+          {% endfor %}
+          {% if d.more %}<li><a href="{% url processes_url %}?parent_id={{ d.process.pk }}">View all →</a></li>{% endif %}
+        </ul>
+      </div>
+    {% endif %}

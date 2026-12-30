@@ -1,0 +1,19 @@
+{% extends "django_admin_change_form/change_form.html" %}
+{% load static %}
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'django_machine_process/change_form.css' %}">
+{% endblock %}
+{% block toolbar_title %}
+  {% if original and opts.model_name == 'machine' %}{{ original.hostname }}
+  {% elif original and opts.model_name == 'process' %}{{ original.get_process_type_display }}{% if original.pid %} · PID {{ original.pid }}{% endif %}
+  {% else %}{{ block.super }}{% endif %}
+{% endblock %}
+{% block change_diagram %}
+{% if machine_diagram %}
+<figure class="admin-diagram machine-diagram">
+  {% include "django_admin_change_form/change_diagram.html" %}
+  {% include "django_machine_process/change_diagram.html" with d=machine_diagram machine_url=machine_diagram.machine_url binary_url=machine_diagram.binary_url process_url=machine_diagram.process_url processes_url=machine_diagram.processes_url %}
+</figure>
+{% endif %}
+{% endblock %}

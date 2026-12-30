@@ -1,0 +1,19 @@
+{% extends "admin/change_list.html" %}
+{% load static %}
+{% block bodyclass %}{{ block.super }}{% if machine_diagram %} change-form{% endif %}{% endblock %}
+{% block extrastyle %}
+  {{ block.super }}
+  {% if machine_diagram %}
+    <link rel="stylesheet" href="{% static 'django_admin_change_form/change_form.css' %}">
+    <link rel="stylesheet" href="{% static 'django_machine_process/change_form.css' %}">
+  {% endif %}
+{% endblock %}
+{% block content %}
+{% if machine_diagram %}
+<figure class="admin-diagram machine-diagram">
+  {% include "django_admin_change_form/change_diagram.html" %}
+  {% include "django_machine_process/change_diagram.html" with d=machine_diagram machine_url=machine_diagram.machine_url binary_url=machine_diagram.binary_url process_url=machine_diagram.process_url processes_url=machine_diagram.processes_url %}
+</figure>
+{% endif %}
+  {{ block.super }}
+{% endblock %}

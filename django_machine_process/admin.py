@@ -1,6 +1,6 @@
 import shlex
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, Any, cast
 
 from django import forms
 from django.apps import apps
@@ -78,7 +78,9 @@ class MachineModelAdmin(admin.ModelAdmin):
     # Sites that use Django's built-in forms need only the model admins.
     # Related previews require the optional change-form templates and CSS.
     diagrams = apps.is_installed("django_admin_change_form")
-    if diagrams:
+    # Keep Django's full template type for sites that supply template
+    # objects or select their own template through a second admin base.
+    if diagrams and not TYPE_CHECKING:
         change_form_template = "django_machine_process/change_form.html"
 
     def admin_url(self, name):
@@ -409,7 +411,7 @@ class NetworkInterfaceAdmin(admin.ModelAdmin):
 class BinaryAdmin(MachineModelAdmin):
     # Register with `Binary` to search installed programs by name, version, path, provider or checksum.
 
-    if MachineModelAdmin.diagrams:
+    if MachineModelAdmin.diagrams and not TYPE_CHECKING:
         change_list_template = "django_machine_process/change_list.html"
     list_display = ("id", "created_at", "machine_info", "name", "binprovider", "version", "abspath", "sha256", "status", "health_display")
     sort_fields = ("id", "created_at", "machine_info", "name", "binprovider", "version", "abspath", "sha256", "status")
@@ -528,7 +530,7 @@ class ProcessAdmin(MachineModelAdmin):
 
     list_related = ()
     list_deferred = ()
-    env_to_dotenv_text = staticmethod(env_to_dotenv_text)
+    env_to_dotenv_text: "staticmethod[[dict[str, Any] | None], str]" = staticmethod(env_to_dotenv_text)
     diagram_lookups = ("binary__binprovider",)
     list_display = (
         "id",

@@ -171,8 +171,8 @@ class Machine(ModelWithHealthStats):
 
     _current = None
     get_host_guid = staticmethod(detect.get_host_guid)
-    get_vm_info = staticmethod(detect.get_vm_info)
-    get_host_stats = staticmethod(detect.get_host_stats)
+    get_vm_info: staticmethod[[], dict[str, Any]] = staticmethod(detect.get_vm_info)
+    get_host_stats: staticmethod[[], dict[str, Any]] = staticmethod(detect.get_host_stats)
     initial_config = staticmethod(dict)
 
     @classmethod
@@ -321,7 +321,7 @@ class NetworkInterface(ModelWithHealthStats):
         ]
 
     _current = None
-    get_host_network = staticmethod(detect.get_host_network)
+    get_host_network: staticmethod[[], dict[str, Any]] = staticmethod(detect.get_host_network)
 
     @classmethod
     def current(cls, refresh: bool = False) -> Self:
@@ -811,7 +811,7 @@ class Process(models.Model):
     # Concrete models can replace the closed choices enum while keeping
     # the roles used for process detection and cleanup.
     if TYPE_CHECKING:
-        TypeChoices: ClassVar[type[models.TextChoices]]
+        TypeChoices = models.TextChoices
     else:
 
         class TypeChoices(models.TextChoices):

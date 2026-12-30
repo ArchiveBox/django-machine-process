@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from copy import deepcopy
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
@@ -180,7 +180,7 @@ class Machine(ModelWithHealthStats):
         """Reconcile external configuration before refreshing cached hardware details."""
 
     @classmethod
-    def current_readonly(cls, *, fields: Iterable[str] | None = None) -> Machine | None:
+    def current_readonly(cls, *, fields: Iterable[str] | None = None) -> Self | None:
         """Read the current machine without registration or writes."""
         guid = cls.get_host_guid()
         machines = cls.objects.filter(cls.identity_filter(guid))
@@ -196,7 +196,7 @@ class Machine(ModelWithHealthStats):
         return min(machines, key=is_legacy, default=None)
 
     @classmethod
-    def current(cls) -> Machine:
+    def current(cls) -> Self:
         if cls._current is not None:
             return cls._current
 
@@ -248,7 +248,7 @@ class Machine(ModelWithHealthStats):
         return machine
 
     @classmethod
-    def _sanitize_config(cls, machine: Machine) -> Machine:
+    def _sanitize_config(cls, machine: Self) -> Self:
         sanitized = sanitize_machine_config(machine.config)
         current = machine.config or {}
         if sanitized != current:
@@ -305,7 +305,7 @@ class NetworkInterface(ModelWithHealthStats):
     get_host_network = staticmethod(detect.get_host_network)
 
     @classmethod
-    def current(cls, refresh: bool = False) -> NetworkInterface:
+    def current(cls, refresh: bool = False) -> Self:
         machine = cls._meta.get_field("machine").related_model.current()
         if cls._current and cls._current.machine_id == machine.id:
             if not refresh:
@@ -807,11 +807,17 @@ class Process(models.Model):
         RUNNING = "running", "Running"
         EXITED = "exited", "Exited"
 
-    class TypeChoices(models.TextChoices):
-        WORKER = "worker", "Worker"
-        CLI = "cli", "CLI"
-        HOOK = "hook", "Hook"
-        BINARY = "binary", "Binary"
+    # Concrete models can replace the closed choices enum while keeping
+    # the roles used for process detection and cleanup.
+    if TYPE_CHECKING:
+        TypeChoices: ClassVar[type[models.TextChoices]]
+    else:
+
+        class TypeChoices(models.TextChoices):
+            WORKER = "worker", "Worker"
+            CLI = "cli", "CLI"
+            HOOK = "hook", "Hook"
+            BINARY = "binary", "Binary"
 
     # Primary fields
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, unique=True)
@@ -988,7 +994,7 @@ class Process(models.Model):
         verbose_name_plural = "Processes"
 
     @classmethod
-    def _detect_process_type(cls):
+    def _detect_process_type(cls) -> str:
         return cls.TypeChoices.CLI
 
     @classmethod
@@ -1112,14 +1118,14 @@ class Process(models.Model):
     # =========================================================================
 
     @classmethod
-    def current_readonly(cls) -> Process | None:
+    def current_readonly(cls) -> Self | None:
         """Return this process's registered identity without registration or probes."""
         if cls._current is not None and cls._current.pid == os.getpid():
             return cls._current
         return None
 
     @classmethod
-    def current(cls) -> Process:
+    def current(cls) -> Self:
         """
         Get or create the Process record for the current OS process.
 
@@ -1227,7 +1233,7 @@ class Process(models.Model):
         return cls._current
 
     @classmethod
-    def _find_parent_process(cls, machine: Machine | None = None) -> Process | None:
+    def _find_parent_process(cls, machine: Machine | None = None) -> Self | None:
         """
         Find the parent Process record by looking up PPID.
 
@@ -1338,7 +1344,7 @@ class Process(models.Model):
     # =========================================================================
 
     @property
-    def root(self) -> Process:
+    def root(self) -> Self:
         """Get the root process (CLI command) of this hierarchy."""
         proc = self
         while proc.parent_id:
@@ -1346,7 +1352,7 @@ class Process(models.Model):
         return proc
 
     @property
-    def ancestors(self) -> list[Process]:
+    def ancestors(self) -> list[Self]:
         """Get all ancestor processes from parent to root."""
         ancestors = []
         proc = self.parent
@@ -1711,7 +1717,7 @@ class Process(models.Model):
 
         return env
 
-    def launch(self, background: bool = False, cwd: str | None = None, *, stdin: bytes | None = None) -> Process:
+    def launch(self, background: bool = False, cwd: str | None = None, *, stdin: bytes | None = None) -> Self:
         """
         Spawn the subprocess and update this Process record.
 
@@ -2260,7 +2266,7 @@ class ConfigSet(models.Model):
         }
 
     @classmethod
-    def from_config(cls, config: dict, *, created_from_label: str, created_from=None, parent: ConfigSet | None = None) -> ConfigSet:
+    def from_config(cls, config: dict, *, created_from_label: str, created_from=None, parent: ConfigSet | None = None) -> Self:
         """Record only the differences from a complete, resolved parent configuration."""
         inherited = parent.get_config() if parent is not None else {}
         return cls.objects.create(

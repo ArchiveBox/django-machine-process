@@ -17,8 +17,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import SimpleLazyObject
 from django.utils.html import format_html
+from django_abx_search.pagination.paginators import AcceleratedPaginator
 from django_object_actions import action
-from django_queryset_pagination.paginators import AcceleratedPaginator
 
 from .env_util import env_to_dotenv_text
 

@@ -21,7 +21,7 @@ from django.db.models.lookups import IContains
 from django.db.models.query_utils import DeferredAttribute
 from django.utils import timezone
 from django.utils.functional import cached_property
-from django_queryset_pagination.models import PagedQuerySet
+from django_abx_search.pagination.models import PagedQuerySet
 
 from . import detect
 from .env_util import is_sensitive_config_key

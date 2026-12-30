@@ -70,6 +70,18 @@ wheels = [
 ]
 
 [[package]]
+name = "django-abx-search"
+version = "0.1.0"
+source = { url = "https://github.com/ArchiveBox/django-abx-search/archive/5a6cef1b5844837fda698c2411a9c690531b0f29.tar.gz" }
+dependencies = [
+    { name = "django" },
+]
+sdist = { hash = "sha256:2e68b6de28af11b19005fa54ccecfb0542036cc3d80c3423c9f927184591d406" }
+
+[package.metadata]
+requires-dist = [{ name = "django", specifier = ">=5.2" }]
+
+[[package]]
 name = "django-admin-change-form"
 version = "0.1.0"
 source = { url = "https://github.com/ArchiveBox/django-admin-change-form/archive/f8cbf7d9d24f3a400583bf177d206a391dc066d4.tar.gz" }
@@ -88,8 +100,8 @@ source = { editable = "." }
 dependencies = [
     { name = "abxpkg" },
     { name = "django" },
+    { name = "django-abx-search" },
     { name = "django-object-actions" },
-    { name = "django-queryset-pagination" },
     { name = "psutil" },
     { name = "py-machineid" },
     { name = "rich" },
@@ -109,8 +121,8 @@ dev = [
 requires-dist = [
     { name = "abxpkg", specifier = ">=1.13.251" },
     { name = "django", specifier = ">=6.0" },
+    { name = "django-abx-search", url = "https://github.com/ArchiveBox/django-abx-search/archive/5a6cef1b5844837fda698c2411a9c690531b0f29.tar.gz" },
     { name = "django-object-actions", specifier = ">=4" },
-    { name = "django-queryset-pagination", specifier = ">=0.1.0" },
     { name = "psutil", specifier = ">=6" },
     { name = "py-machineid", specifier = ">=0.7" },
     { name = "rich", specifier = ">=13" },
@@ -136,18 +148,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/a4/24/7403c7e277a90f1c8fe7414126c30edf5981385d5fbfa570a5a6673dfec9/django_object_actions-6.0.1.tar.gz", hash = "sha256:dbbb86da252a890c182bf822be1bb58ec56b164a66d99c2e4ec48bdaa43757af", size = 18720, upload-time = "2026-12-24T06:50:07.056Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e1/65/19016a81fa57edbd051b7b1b5bcbd2f6d73664fd22f631663458f2c122a2/django_object_actions-6.0.1-py3-none-any.whl", hash = "sha256:878d6df0be393b371bf78484d3356b1835e9f669a71d03d0a1b6861921d4df9e", size = 16693, upload-time = "2026-12-24T06:50:05.277Z" },
-]
-
-[[package]]
-name = "django-queryset-pagination"
-version = "0.1.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "django" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/9b/90/c6f46e298642d1c57185318a78d21853473fee6b268efbc2242ae80e640b/django_queryset_pagination-0.1.0.tar.gz", hash = "sha256:f3666665ad3952fb4b2ac692e3626ba43dcfad6fa08944fa0f4c2c33604617ba", size = 18566, upload-time = "2026-12-30T10:40:09.53Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ba/a5/77706be7dbb293d33061c343831f0e7d9b162a102afa892bd4dbe763a619/django_queryset_pagination-0.1.0-py3-none-any.whl", hash = "sha256:989b5112eaf9c7836a9213c2d217de329ad72a5feaeec3627ea1c7366492876f", size = 23348, upload-time = "2026-12-30T10:40:08.433Z" },
 ]
 
 [[package]]

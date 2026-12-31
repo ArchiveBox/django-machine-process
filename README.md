@@ -6,7 +6,7 @@
 
 ⚙️ **Run commands from Django and keep a searchable history in the admin.** Each run records the machine, command, start time, exit code and output. You can see which version of a program ran after the process has exited and the operating system has reused its ID.
 
-![Searchable Django admin history of commands that package and verify files](docs/images/processes.png)
+![Searchable Django admin history of commands that package and verify files](https://raw.githubusercontent.com/ArchiveBox/django-machine-process/main/docs/images/processes.png)
 
 - **Machine** records hardware, operating system and disk space. **NetworkInterface** records the network used by a process.
 - **Binary** identifies an installed program by machine, path and version.
@@ -34,7 +34,7 @@ flowchart LR
    INSTALLED_APPS += ["django_machine_process", "jobs"]
    ```
 
-3. **[`jobs/models.py`](tests/jobs/models.py)** · Django creates the tables in your app. Keep all five models together so Django can connect their foreign keys.
+3. **[`jobs/models.py`](https://github.com/ArchiveBox/django-machine-process/blob/main/tests/jobs/models.py)** · Django creates the tables in your app. Keep all five models together so Django can connect their foreign keys.
 
    ```python
    from django_machine_process import models
@@ -65,7 +65,7 @@ flowchart LR
    uv run manage.py migrate
    ```
 
-4. **[`jobs/admin.py`](tests/jobs/admin.py)** · Register the four admin pages. Limit access to trusted operators who can inspect logs and stop processes.
+4. **[`jobs/admin.py`](https://github.com/ArchiveBox/django-machine-process/blob/main/tests/jobs/admin.py)** · Register the four admin pages. Limit access to trusted operators who can inspect logs and stop processes.
 
    ```python
    from django.contrib import admin
@@ -100,11 +100,11 @@ uv add git+https://github.com/ArchiveBox/django-admin-change-form.git
 INSTALLED_APPS += ["django_admin_change_form"]
 ```
 
-![A completed process links to the machine and OpenSSL version it used](docs/images/process.png)
+![A completed process links to the machine and OpenSSL version it used](https://raw.githubusercontent.com/ArchiveBox/django-machine-process/main/docs/images/process.png)
 
-![OpenSSL installation with its version, installation state and linked process](docs/images/binary.png)
+![OpenSSL installation with its version, installation state and linked process](https://raw.githubusercontent.com/ArchiveBox/django-machine-process/main/docs/images/binary.png)
 
-![Programs found on the machine's PATH with their versions and recent process IDs](docs/images/provider.png)
+![Programs found on the machine's PATH with their versions and recent process IDs](https://raw.githubusercontent.com/ArchiveBox/django-machine-process/main/docs/images/provider.png)
 
 🔗 [Django abstract models](https://docs.djangoproject.com/en/6.0/topics/db/models/#abstract-base-classes) · [Python subprocess](https://docs.python.org/3/library/subprocess.html) · psutil ([PyPI](https://pypi.org/project/psutil/), [GitHub](https://github.com/giampaolo/psutil)) · abxpkg ([PyPI](https://pypi.org/project/abxpkg/), [GitHub](https://github.com/ArchiveBox/abxpkg)) · [django-abx-search](https://github.com/ArchiveBox/django-abx-search)
 
@@ -114,28 +114,28 @@ INSTALLED_APPS += ["django_admin_change_form"]
 
 ### `django_machine_process/change_form.html`
 
-With `django_admin_change_form` installed, the [model admins](django_machine_process/admin.py)
-use this [template](django_machine_process/templates/django_machine_process/change_form.html)
+With `django_admin_change_form` installed, the [model admins](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/admin.py)
+use this [template](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/templates/django_machine_process/change_form.html)
 when you open a machine, binary or process. Extend it and override `toolbar_title` to change
 the heading or `change_diagram` to replace the diagram above the fields.
 
 ### `django_machine_process/change_diagram.html`
 
-The [diagram](django_machine_process/templates/django_machine_process/change_diagram.html)
+The [diagram](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/templates/django_machine_process/change_diagram.html)
 reads the saved relationships in `machine_diagram`. Follow a command back to its program,
 installation provider and machine. On a process page, select a child process to open its own
 branch of the process tree.
 
 ### `django_machine_process/change_list.html`
 
-Selecting a provider opens the [binary list](django_machine_process/templates/django_machine_process/change_list.html)
+Selecting a provider opens the [binary list](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/templates/django_machine_process/change_list.html)
 filtered by `machine_id` and `binprovider`. When the list has results, the admin uses the first
 row to build the provider diagram. The links use the Django admin URLs for your
-[registered models](tests/jobs/admin.py).
+[registered models](https://github.com/ArchiveBox/django-machine-process/blob/main/tests/jobs/admin.py).
 
 ### `Machine`
 
-[`from django_machine_process.models import Machine`](django_machine_process/models.py#L131)
+[`from django_machine_process.models import Machine`](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L131)
 
 Subclass this model to identify the computer that runs each command.
 
@@ -145,7 +145,7 @@ Use `current_readonly()` for a lookup without writes.
 
 ### `NetworkInterface`
 
-[`from django_machine_process.models import NetworkInterface`](django_machine_process/models.py#L285)
+[`from django_machine_process.models import NetworkInterface`](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L285)
 
 Subclass this model to record which network a machine used.
 
@@ -155,7 +155,7 @@ cached details expire. Detection may contact an external service.
 
 ### `Binary`
 
-[`from django_machine_process.models import Binary`](django_machine_process/models.py#L405)
+[`from django_machine_process.models import Binary`](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L405)
 
 Subclass this model to track installed programs and pending installations per machine.
 
@@ -174,7 +174,7 @@ incomplete input.
 
 ### `Process`
 
-[`from django_machine_process.models import Process`](django_machine_process/models.py#L789)
+[`from django_machine_process.models import Process`](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L789)
 
 Subclass this model to store one row per command.
 
@@ -229,7 +229,7 @@ Mark the row as exited and return whether the operation succeeded.
 
 ### `ConfigSet`
 
-[`from django_machine_process.models import ConfigSet`](django_machine_process/models.py#L2063)
+[`from django_machine_process.models import ConfigSet`](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L2063)
 
 Subclass this model to keep an append-only history of the settings used by each run.
 

@@ -960,14 +960,6 @@ class Process(models.Model):
         help_text="Network interface used by this process",
     )
 
-    url = models.URLField(
-        max_length=2048,
-        default=None,
-        null=True,
-        blank=True,
-        help_text="Connection URL",
-    )
-
     # Durable process lifecycle fields
     status = models.CharField(
         max_length=16,
@@ -987,7 +979,6 @@ class Process(models.Model):
     parent_id: uuid.UUID | None
     binary_id: uuid.UUID | None
     iface_id: uuid.UUID | None
-    export_report: dict
     children: models.QuerySet[Process]
     objects = ProcessManager()  # pyright: ignore[reportIncompatibleVariableOverride]
 
@@ -1073,9 +1064,9 @@ class Process(models.Model):
         *,
         process_type: str | None = None,
         pwd: str | Path | None = None,
-        url: str | None = None,
         worker_type: str = "",
         timeout: int | None = None,
+        **fields: object,
     ) -> None:
         # Mark the record as running, clear its retry time and save any supplied details about its role.
         updates = ["status", "retry_at", "modified_at"]
@@ -1094,9 +1085,12 @@ class Process(models.Model):
         if pwd is not None and self.pwd != str(pwd):
             self.pwd = str(pwd)
             updates.append("pwd")
-        if url is not None and self.url != url:
-            self.url = url
-            updates.append("url")
+        # Save concrete model fields in the same write so observers see them
+        # as soon as the process becomes visible as running.
+        for name, value in fields.items():
+            if value is not None and getattr(self, name) != value:
+                setattr(self, name, value)
+                updates.append(name)
         if timeout is not None and self.timeout != timeout:
             self.timeout = timeout
             updates.append("timeout")

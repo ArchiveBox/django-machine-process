@@ -570,7 +570,6 @@ class ProcessAdmin(MachineModelAdmin):
         "timeout",
         "pid",
         "exit_code",
-        "url",
         "started_at",
         "ended_at",
         "duration_display",
@@ -587,7 +586,7 @@ class ProcessAdmin(MachineModelAdmin):
         (
             "Execution",
             {
-                "fields": ("binary_link", "iface_link", "pid", "exit_code", "url"),
+                "fields": ("binary_link", "iface_link", "pid", "exit_code"),
                 "classes": ("card",),
             },
         ),

@@ -156,8 +156,7 @@
     .ab-item:is(:hover, :focus-visible) { color: light-dark(#862747, #ef91a6); text-decoration: underline; }
     .ab-count:is(:hover, :focus-visible) { color: white; background: #315577; }
     .ab-item i { display: inline-block; width: 6px; height: 6px; margin: 0 4px 2px 0; border-radius: 50%; background: light-dark(#a3b5c9, var(--hint)); }
-    .ab-item i:is(.running, .started, .succeeded, .sealed) { background: #12a380; }
-    .ab-item i.failed { background: #ce4862; }
+    .ab-item i.running { background: #12a380; }
     .ab-item i.queued { background: #dc9e3d; }
 }
 @media (max-width: 700px) {

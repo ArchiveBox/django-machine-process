@@ -452,7 +452,7 @@ def get_host_stats(*, package_dir=PACKAGE_DIR, tmp_dir: str | None = None) -> di
         while not tmp_path.exists() and tmp_path != tmp_path.parent:
             tmp_path = tmp_path.parent
         tmp_usage = psutil.disk_usage(str(tmp_path))
-        # Use the same full-stall PSI as capture admission. Cached RAM can
+        # Use full-stall PSI to measure memory pressure. Cached RAM can
         # be reclaimed, so bytes in use cannot stand in for memory pressure.
         pressure = {}
         for path in [*(group / "memory.pressure" for group in cgroup_paths()), Path("/proc/pressure/memory")]:

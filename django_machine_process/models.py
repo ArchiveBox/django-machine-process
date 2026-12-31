@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import socket
 import sys
 import time
@@ -302,7 +301,7 @@ class NetworkInterface(ModelWithHealthStats):
     dns_server = models.GenericIPAddressField(default=None, null=False, editable=False)
     hostname = models.CharField(max_length=63, default="", null=False)
     iface = models.CharField(max_length=15, default="", null=False)
-    # Keep historical values in existing collections after removing geolocation.
+    # Keep historical values in existing databases after removing geolocation.
     isp = models.CharField(max_length=63, default="", null=False)
     city = models.CharField(max_length=63, default="", null=False)
     region = models.CharField(max_length=63, default="", null=False)
@@ -820,8 +819,10 @@ class Process(models.Model):
         class TypeChoices(models.TextChoices):
             WORKER = "worker", "Worker"
             CLI = "cli", "CLI"
-            HOOK = "hook", "Hook"
             BINARY = "binary", "Binary"
+
+    # A long-lived worker can legitimately outlive an individual command's timeout.
+    timeout_types: ClassVar[tuple[str, ...]] = (TypeChoices.BINARY,)
 
     # Primary fields
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, unique=True)
@@ -847,13 +848,12 @@ class Process(models.Model):
         help_text="Parent process that spawned this process",
     )
 
-    # Process type (cli, worker, orchestrator, binary, supervisord)
     process_type = models.CharField(
         max_length=16,
         choices=TypeChoices.choices,
         default=TypeChoices.CLI,
         db_index=True,
-        help_text="Type of process (cli, worker, orchestrator, binary, supervisord)",
+        help_text="Type of process (cli, worker, binary)",
     )
 
     worker_type = models.CharField(
@@ -879,7 +879,7 @@ class Process(models.Model):
         blank=True,
         help_text="Command as array of arguments",
     )
-    # Reverse lookups are unindexed. Batch them when deleting capture history.
+    # Reverse lookups are unindexed. Batch them when deleting process history.
     config_set = models.ForeignKey(
         "ConfigSet",
         null=True,
@@ -960,13 +960,12 @@ class Process(models.Model):
         help_text="Network interface used by this process",
     )
 
-    # Optional connection URL (for CDP, sonic, etc.)
     url = models.URLField(
         max_length=2048,
         default=None,
         null=True,
         blank=True,
-        help_text="Connection URL (CDP endpoint, sonic server, etc.)",
+        help_text="Connection URL",
     )
 
     # Durable process lifecycle fields
@@ -1005,8 +1004,8 @@ class Process(models.Model):
     def current_env(cls):
         return {cls.pid_namespace_key: get_current_pid_namespace()}
 
-    def unowned_exit_code(self):
-        return 128 + signal.SIGTERM if self.process_type == self.TypeChoices.HOOK else 0
+    def unowned_exit_code(self) -> int:
+        return 0
 
     def __str__(self) -> str:
         cmd_str = " ".join(self.cmd[:3]) if self.cmd else "(no cmd)"
@@ -1299,7 +1298,7 @@ class Process(models.Model):
 
             is_stale = False
 
-            if proc.started_at and proc.process_type in (cls.TypeChoices.HOOK, cls.TypeChoices.BINARY):
+            if proc.started_at and proc.process_type in cls.timeout_types:
                 timeout_seconds = max(int(proc.timeout or 0), 0)
                 timeout_deadline = proc.started_at + timedelta(seconds=timeout_seconds) + PROCESS_TIMEOUT_GRACE
                 if timeout_seconds > 0 and timezone.now() >= timeout_deadline:
@@ -1718,7 +1717,7 @@ class Process(models.Model):
                         proc.wait(timeout=self.timeout)
                     else:
                         # communicate writes while the child reads, avoiding a full
-                        # pipe deadlock for serialized webhook input larger than 64K.
+                        # pipe deadlock for input larger than 64K.
                         proc.communicate(input=stdin, timeout=self.timeout)
                     self.exit_code = proc.returncode
                 except subprocess.TimeoutExpired:
@@ -1950,8 +1949,8 @@ class Process(models.Model):
                         still_running.remove(pid)
                         killed_count += 1
 
-            # Hook subprocesses can start in separate sessions while the
-            # runner handles SIGTERM. Include them before killing the owner
+            # Child processes can start in separate sessions while the
+            # parent handles SIGTERM. Include them before killing the owner
             # reparents them and prevents the replacement from finding them.
             if still_running:
                 targets = {child.pid: child for child in children if child.pid in still_running}

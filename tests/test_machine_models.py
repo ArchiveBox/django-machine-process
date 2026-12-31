@@ -354,13 +354,13 @@ class TestProcessClassMethods:
         """get_running should return running processes."""
         proc = Process.objects.create(
             machine=self.machine,
-            process_type=Process.TypeChoices.HOOK,
+            process_type=Process.TypeChoices.BINARY,
             status=Process.StatusChoices.RUNNING,
             pid=os.getpid(),
             started_at=_current_process_started_at(),
         )
 
-        running = Process.get_running(process_type=Process.TypeChoices.HOOK)
+        running = Process.get_running(process_type=Process.TypeChoices.BINARY)
 
         assert proc in running
 
@@ -369,13 +369,13 @@ class TestProcessClassMethods:
         for i in range(3):
             Process.objects.create(
                 machine=self.machine,
-                process_type=Process.TypeChoices.HOOK,
+                process_type=Process.TypeChoices.BINARY,
                 status=Process.StatusChoices.RUNNING,
                 pid=os.getpid(),
                 started_at=_current_process_started_at(),
             )
 
-        count = Process.get_running_count(process_type=Process.TypeChoices.HOOK)
+        count = Process.get_running_count(process_type=Process.TypeChoices.BINARY)
         assert count >= 3
 
     def test_cleanup_stale_running(self):
@@ -399,7 +399,7 @@ class TestProcessClassMethods:
         pid, _started_at = _reaped_process_identity(self.binary.abspath)
         stale = Process.objects.create(
             machine=self.machine,
-            process_type=Process.TypeChoices.HOOK,
+            process_type=Process.TypeChoices.BINARY,
             status=Process.StatusChoices.RUNNING,
             pid=pid,
             timeout=5,
@@ -412,11 +412,11 @@ class TestProcessClassMethods:
         stale.refresh_from_db()
         assert stale.status == Process.StatusChoices.EXITED
 
-    def test_cleanup_stale_running_marks_timed_out_live_hooks_exited(self):
-        """Timed-out live hook rows should be retired in the DB without trying to kill the process."""
+    def test_cleanup_stale_running_marks_timed_out_live_binaries_exited(self):
+        """Timed-out live binary rows should be retired in the DB without trying to kill the process."""
         stale = Process.objects.create(
             machine=self.machine,
-            process_type=Process.TypeChoices.HOOK,
+            process_type=Process.TypeChoices.BINARY,
             status=Process.StatusChoices.RUNNING,
             pid=os.getpid(),
             timeout=5,

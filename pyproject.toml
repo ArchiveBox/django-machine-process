@@ -9,7 +9,7 @@ license-files = ["LICENSE"]
 dependencies = [
     "django>=6.0",
     "psutil>=6",
-    "django-abx-search @ https://github.com/ArchiveBox/django-abx-search/archive/b94b756ec83d25cd04033dd06282335f25c68fab.tar.gz",
+    "django-abx-search>=0.1.0",
     "py-machineid>=0.7",
     "rich>=13",
     "abxpkg>=1.13.251",
@@ -20,7 +20,7 @@ dependencies = [
 Source = "https://github.com/ArchiveBox/django-machine-process"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff", "pytest-django", "playwright", "psycopg[binary]>=3.2", "django-admin-change-form"]
+dev = ["pytest>=8", "ruff", "pytest-django", "playwright", "psycopg[binary]>=3.2", "django-admin-change-form>=0.1.0"]
 
 [build-system]
 requires = ["uv_build>=0.11.11,<0.14.0"]
@@ -35,9 +35,6 @@ line-length = 140
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "settings"
 pythonpath = ["tests"]
-
-[tool.uv.sources]
-django-admin-change-form = { url = "https://github.com/ArchiveBox/django-admin-change-form/archive/f8cbf7d9d24f3a400583bf177d206a391dc066d4.tar.gz" }
 
 [tool.ruff.lint]
 select = ["E4","E7","E9","F","I"]

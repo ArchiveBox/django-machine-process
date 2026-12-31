@@ -72,26 +72,26 @@ wheels = [
 [[package]]
 name = "django-abx-search"
 version = "0.1.0"
-source = { url = "https://github.com/ArchiveBox/django-abx-search/archive/b94b756ec83d25cd04033dd06282335f25c68fab.tar.gz" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
 ]
-sdist = { hash = "sha256:370060b3444f25a0188bf847c1f0ef9b94d1b8e9869855c866d5a177ad1d5a99" }
-
-[package.metadata]
-requires-dist = [{ name = "django", specifier = ">=5.2" }]
+sdist = { url = "https://files.pythonhosted.org/packages/20/ed/afb976c28e23c9f42526de4acfdea9ae700dd08559641911505180de5476/django_abx_search-0.1.0.tar.gz", hash = "sha256:cefe763ef030b4121be53289f720b35fd32d47acce4f249f385014c3530d7e9b", size = 88883, upload-time = "2026-12-31T12:56:29.31Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/86/5e/d8732621958542c0aa92f648c9f721ff871decc628c6b86ad16f467b6f35/django_abx_search-0.1.0-py3-none-any.whl", hash = "sha256:67ac7bcd31863dffbfe0e595da9904e7824acb7015193607f2413adff116e7df", size = 109194, upload-time = "2026-12-31T12:56:28.368Z" },
+]
 
 [[package]]
 name = "django-admin-change-form"
 version = "0.1.0"
-source = { url = "https://github.com/ArchiveBox/django-admin-change-form/archive/f8cbf7d9d24f3a400583bf177d206a391dc066d4.tar.gz" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
 ]
-sdist = { hash = "sha256:0efb6e90a62427031dba36b46ce280d4bf84b87ad2992bc315d0e8bccc9b8f2f" }
-
-[package.metadata]
-requires-dist = [{ name = "django", specifier = ">=6.0" }]
+sdist = { url = "https://files.pythonhosted.org/packages/1a/cc/ebbf543812f2b605ead35d148f7897acdaa6cdd4e78556a81fd61e2466a5/django_admin_change_form-0.1.0.tar.gz", hash = "sha256:56d677e7928d40f2e8d07a7d9237a91991f315536c327e91141b04a00b323433", size = 15513, upload-time = "2026-12-31T12:58:27.453Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b0/c0/49bfa85f0e1f59570244e55622bc61929e355916adf2caade4871ae92ffc/django_admin_change_form-0.1.0-py3-none-any.whl", hash = "sha256:40a1ca7b0a7d068c59e76bb5273be2ada354a738d494c9a91ee7acc7633df84c", size = 19492, upload-time = "2026-12-31T12:58:26.552Z" },
+]
 
 [[package]]
 name = "django-machine-process"
@@ -121,7 +121,7 @@ dev = [
 requires-dist = [
     { name = "abxpkg", specifier = ">=1.13.251" },
     { name = "django", specifier = ">=6.0" },
-    { name = "django-abx-search", url = "https://github.com/ArchiveBox/django-abx-search/archive/b94b756ec83d25cd04033dd06282335f25c68fab.tar.gz" },
+    { name = "django-abx-search", specifier = ">=0.1.0" },
     { name = "django-object-actions", specifier = ">=4" },
     { name = "psutil", specifier = ">=6" },
     { name = "py-machineid", specifier = ">=0.7" },
@@ -130,7 +130,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "django-admin-change-form", url = "https://github.com/ArchiveBox/django-admin-change-form/archive/f8cbf7d9d24f3a400583bf177d206a391dc066d4.tar.gz" },
+    { name = "django-admin-change-form", specifier = ">=0.1.0" },
     { name = "playwright" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pytest", specifier = ">=8" },

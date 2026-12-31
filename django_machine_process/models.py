@@ -527,8 +527,11 @@ class Binary(ModelWithHealthStats):
         defaults = {
             "binprovider": record.get("binprovider", "env"),
             "status": cls.StatusChoices.INSTALLED if abspath else cls.StatusChoices.QUEUED,
-            "retry_at": None if abspath else timezone.now(),
         }
+        # A new request is due by default. A repeated one may already be
+        # claimed by a worker, so only a completed installation clears its lease.
+        if abspath:
+            defaults["retry_at"] = None
         if "binproviders" in record:
             defaults["binproviders"] = record["binproviders"]
         if "overrides" in record:

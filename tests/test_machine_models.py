@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from django.db import transaction
 from django.utils import timezone
-from jobs.models import Machine, Process
+from jobs.models import Binary, Machine, Process
 
 from django_machine_process.models import MACHINE_RECHECK_INTERVAL, PID_REUSE_WINDOW, PROCESS_TIMEOUT_GRACE, get_current_pid_namespace
 
@@ -128,6 +128,16 @@ class TestBinaryLifecycle:
     @pytest.fixture(autouse=True)
     def setup_binary(self, binary):
         self.binary = binary
+
+    def test_binary_request_preserves_retry_deadline(self):
+        request = {"name": "python3", "binproviders": "env"}
+        pending = Binary.from_json(request)
+        assert pending.retry_at <= timezone.now()
+        pending.retry_at = timezone.now() + timedelta(minutes=10)
+        pending.save(update_fields=["retry_at"])
+        repeated = Binary.from_json(request)
+        assert repeated.pk == pending.pk
+        assert repeated.retry_at == pending.retry_at
 
     def test_binary_can_install_checks_name_and_binproviders(self):
         assert self.binary.can_install

@@ -9,7 +9,7 @@ license-files = ["LICENSE"]
 dependencies = [
     "django>=6.0",
     "psutil>=6",
-    "django-abx-search @ https://github.com/ArchiveBox/django-abx-search/archive/5a6cef1b5844837fda698c2411a9c690531b0f29.tar.gz",
+    "django-abx-search @ https://github.com/ArchiveBox/django-abx-search/archive/7422d3ce8d696cb3ca26f7bc2e13725e57a7e6ec.tar.gz",
     "py-machineid>=0.7",
     "rich>=13",
     "abxpkg>=1.13.251",

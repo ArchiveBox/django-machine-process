@@ -72,11 +72,11 @@ wheels = [
 [[package]]
 name = "django-abx-search"
 version = "0.1.0"
-source = { url = "https://github.com/ArchiveBox/django-abx-search/archive/5a6cef1b5844837fda698c2411a9c690531b0f29.tar.gz" }
+source = { url = "https://github.com/ArchiveBox/django-abx-search/archive/7422d3ce8d696cb3ca26f7bc2e13725e57a7e6ec.tar.gz" }
 dependencies = [
     { name = "django" },
 ]
-sdist = { hash = "sha256:2e68b6de28af11b19005fa54ccecfb0542036cc3d80c3423c9f927184591d406" }
+sdist = { hash = "sha256:6987bddb86e71ee57b7cc41078e586fecd7da7352dba79217d24b7d21193c6f9" }
 
 [package.metadata]
 requires-dist = [{ name = "django", specifier = ">=5.2" }]
@@ -121,7 +121,7 @@ dev = [
 requires-dist = [
     { name = "abxpkg", specifier = ">=1.13.251" },
     { name = "django", specifier = ">=6.0" },
-    { name = "django-abx-search", url = "https://github.com/ArchiveBox/django-abx-search/archive/5a6cef1b5844837fda698c2411a9c690531b0f29.tar.gz" },
+    { name = "django-abx-search", url = "https://github.com/ArchiveBox/django-abx-search/archive/7422d3ce8d696cb3ca26f7bc2e13725e57a7e6ec.tar.gz" },
     { name = "django-object-actions", specifier = ">=4" },
     { name = "psutil", specifier = ">=6" },
     { name = "py-machineid", specifier = ">=0.7" },

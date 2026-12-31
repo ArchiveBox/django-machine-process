@@ -1,0 +1,25 @@
+django_machine_process/detect.py
+  s_4d5480e7cb9b7a::t_44846de2e37c33 455
+tests/test_machine_models.py
+  s_4d5480e7cb9b7a::t_269ff42280ba2a 357,363,372,378,402,415-416,419
+django_machine_process/models.py
+  s_4d5480e7cb9b7a::t_44846de2e37c33 304,824-826,856,882,968,1007-1008,1301,1720,1952-1953
+django_machine_process/static/django_machine_process/change_form.css
+  s_4d5480e7cb9b7a::t_6b31f74569beb5 159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "88aeb58021c05980933487cab934b812074765e9",
+  "prompts": {},
+  "sessions": {
+    "s_4d5480e7cb9b7a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5b7-d087-7771-acaf-9a46e7b66d73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}

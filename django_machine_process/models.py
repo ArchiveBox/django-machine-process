@@ -187,9 +187,10 @@ class Machine(ModelWithHealthStats):
 
     @classmethod
     def current_readonly(cls, *, fields: Iterable[str] | None = None) -> Self | None:
-        # Find the local machine without registering it.
-        #
-        # Returns `None` if absent. Supply field names to load only those fields and the machine identifier.
+        """Find the local machine without registering it.
+
+        Returns `None` if absent. Supply field names to load only those fields and the machine identifier.
+        """
         guid = cls.get_host_guid()
         machines = cls.objects.filter(cls.identity_filter(guid))
         if fields is not None:
@@ -205,9 +206,10 @@ class Machine(ModelWithHealthStats):
 
     @classmethod
     def current(cls) -> Self:
-        # Get or register the local machine.
-        #
-        # The first call checks for stale hardware details and later calls reuse the cached instance.
+        """Get or register the local machine.
+
+        The first call checks for stale hardware details and later calls reuse the cached instance.
+        """
         if cls._current is not None:
             return cls._current
 
@@ -324,9 +326,10 @@ class NetworkInterface(ModelWithHealthStats):
 
     @classmethod
     def current(cls, refresh: bool = False) -> Self:
-        # Return the latest known interface for this machine.
-        #
-        # If none exists, discover it. Set `refresh=True` to repeat detection when the cached information is old.
+        """Return the latest known interface for this machine.
+
+        If none exists, discover it. Set `refresh=True` to repeat detection when the cached information is old.
+        """
         machine = cls._meta.get_field("machine").related_model.current()
         if cls._current and cls._current.machine_id == machine.id:
             if not refresh:
@@ -479,7 +482,7 @@ class Binary(ModelWithHealthStats):
 
     @property
     def is_valid(self) -> bool:
-        # True when the record has a path and its status is installed.
+        """True when the record has a path and its status is installed."""
         return bool(self.abspath) and self.status == self.StatusChoices.INSTALLED
 
     @property
@@ -789,11 +792,25 @@ class ProcessManager(models.Manager.from_queryset(ProcessQuerySet)):
 
 
 class Process(models.Model):
-    """Subclass this model to store one row per command.
+    """Each [process record](django_machine_process/models.py) stores the argument list in `cmd` and a directory for `stdout.log` and `stderr.log` in `pwd`. Set `parent` to link related runs. Pass `cwd` to `launch()` to run a command in a different directory.
 
-    Before calling `launch()`, create a row with `machine`, a list of command arguments in `cmd` and a
-    separate working directory in `pwd` for the logs. Set `parent` to link related runs. Inspect `root`,
-    `ancestors` and `get_descendants()` to follow that history.
+    ```python
+    check = Process.objects.create(machine=run.machine, binary=binary, cmd=run.cmd, pwd=mkdtemp())
+    check.launch(background=True)
+    exit_code = check.wait(timeout=60)
+    for line in check.tail_stdout(lines=20):
+        print(line)
+    ```
+
+    - **Read output** · `launch()` waits for completion by default. For a background run, call `poll()` to check
+      for an exit code or `wait()` to wait for it. Follow output with `tail_stdout(follow=True)` and
+      `tail_stderr(follow=True)`.
+    - **Monitor local commands** · Check `get_cpu_percent()` and `get_memory_info()`. Use `terminate()` to stop a
+      single command or `kill_tree()` to include its descendants.
+    - **Track a command already running** · Call `Process.current()` inside a Python command and `mark_exited()`
+      at shutdown. Run `Process.cleanup_stale_running()` on each machine to reconcile records left by interrupted
+      jobs.
+    - **Customize Django admin** · Override `toolbar_title` or `change_diagram` in the [change form](django_machine_process/templates/django_machine_process/change_form.html). The [diagram](django_machine_process/templates/django_machine_process/change_diagram.html) links to child processes and a [list of programs](django_machine_process/templates/django_machine_process/change_list.html) filtered by machine and provider.
     """
 
     _current = None
@@ -1068,7 +1085,7 @@ class Process(models.Model):
         timeout: int | None = None,
         **fields: object,
     ) -> None:
-        # Mark the record as running, clear its retry time and save any supplied details about its role.
+        """Mark the record as running, clear its retry time and save any supplied details about its role."""
         updates = ["status", "retry_at", "modified_at"]
         self.status = self.StatusChoices.RUNNING
         self.retry_at = None
@@ -1097,11 +1114,11 @@ class Process(models.Model):
         self.save(update_fields=updates)
 
     def heartbeat(self) -> None:
-        # Update the modification time so monitors can see that a worker is still active.
+        """Update the modification time so monitors can see that a worker is still active."""
         self.save(update_fields=["modified_at"])
 
     def mark_exited(self, *, exit_code: int = 0) -> None:
-        # Record the exit code and end time, then clear the retry time.
+        """Record the exit code and end time, then clear the retry time."""
         if self.status == self.StatusChoices.EXITED and self.exit_code == exit_code:
             return
         self.status = self.StatusChoices.EXITED
@@ -1116,7 +1133,7 @@ class Process(models.Model):
 
     @classmethod
     def current_readonly(cls) -> Self | None:
-        # Return the cached record for the current process, or `None` if it has not registered in this interpreter.
+        """Return the cached record for the current process, or `None` if it has not registered in this interpreter."""
         if cls._current is not None and cls._current.pid == os.getpid():
             return cls._current
         return None
@@ -1268,9 +1285,10 @@ class Process(models.Model):
 
     @classmethod
     def cleanup_stale_running(cls, machine: Machine | None = None) -> int:
-        # Mark stale process records as exited and return the number updated.
-        #
-        # Run this periodically on each machine to reconcile interrupted jobs.
+        """Mark stale process records as exited and return the number updated.
+
+        Run this periodically on each machine to reconcile interrupted jobs.
+        """
         cleaned = 0
 
         # Top-level commands own their lifecycle and may run in another Docker
@@ -1350,7 +1368,7 @@ class Process(models.Model):
         return len(self.ancestors)
 
     def get_descendants(self, include_self: bool = False):
-        # Return a Django queryset of all recorded children and their descendants.
+        """Return a Django queryset of all recorded children and their descendants."""
         if include_self:
             pks = [self.pk]
         else:
@@ -1436,7 +1454,7 @@ class Process(models.Model):
 
     @property
     def is_running(self) -> bool:
-        # Check the live local process. For a different machine or process ID namespace, use the saved status.
+        """Check the live local process. For a different machine or process ID namespace, use the saved status."""
         if not self.shares_pid_namespace:
             return self.status == self.StatusChoices.RUNNING
 
@@ -1456,7 +1474,7 @@ class Process(models.Model):
         return self.is_running
 
     def get_memory_info(self) -> dict | None:
-        # Return resident and virtual memory in bytes as `rss` and `vms`, or `None` if unavailable.
+        """Return resident and virtual memory in bytes as `rss` and `vms`, or `None` if unavailable."""
         proc = self.proc
         if proc:
             try:
@@ -1467,7 +1485,7 @@ class Process(models.Model):
         return None
 
     def get_cpu_percent(self) -> float | None:
-        # Sample local CPU use for a tenth of a second. Return a percentage or `None` if unavailable.
+        """Sample local CPU use for a tenth of a second. Return a percentage or `None` if unavailable."""
         proc = self.proc
         if proc:
             try:
@@ -1513,7 +1531,7 @@ class Process(models.Model):
         return Path(self.pwd) if self.pwd else None
 
     def tail_stdout(self, lines: int = 50, follow: bool = False):
-        # Yield recent lines of standard output. Use `follow=True` to keep waiting for new lines.
+        """Yield recent lines of standard output. Use `follow=True` to keep waiting for new lines."""
         if not self.stdout_file or not self.stdout_file.exists():
             return
 
@@ -1554,7 +1572,7 @@ class Process(models.Model):
                 return
 
     def tail_stderr(self, lines: int = 50, follow: bool = False):
-        # Yield recent lines of standard error. Use `follow=True` to keep waiting for new lines.
+        """Yield recent lines of standard error. Use `follow=True` to keep waiting for new lines."""
         if not self.stderr_file or not self.stderr_file.exists():
             return
 
@@ -1889,9 +1907,10 @@ class Process(models.Model):
             return False
 
     def kill_tree(self, graceful_timeout: float = 2.0) -> int:
-        # Stop this local process and its operating system descendants together.
-        #
-        # Allow `graceful_timeout` seconds before forcing exit and return the number stopped.
+        """Stop this local process and its operating system descendants together.
+
+        Allow `graceful_timeout` seconds before forcing exit and return the number stopped.
+        """
         import os
         import signal
 
@@ -2148,8 +2167,9 @@ class ConfigSet(models.Model):
         )
 
     def get_config(self) -> dict:
-        # Rebuild the saved configuration by applying overrides and removals in order from the root.
-        # Read saved values because callers may have edited a dict in memory.
+        """Rebuild the saved configuration by applying overrides and removals in order from the root.
+        Read saved values because callers may have edited a dict in memory.
+        """
         db = connections[self._state.db or "default"]
         # One query for any depth. Cast JSON to text so SQLite and PostgreSQL
         # return the same values even when a driver handles JSONB natively.

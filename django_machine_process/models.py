@@ -48,9 +48,10 @@ START_TIME_TOLERANCE = 5.0  # Seconds tolerance for start time matching
 
 
 def get_current_pid_namespace() -> str:
-    # Identify the local process ID namespace.
-    #
-    # Linux containers can assign the same process ID to different programs.
+    """Identify the local process ID namespace.
+
+    Linux containers can assign the same process ID to different programs.
+    """
     try:
         return os.readlink("/proc/self/ns/pid")
     except OSError:
@@ -58,6 +59,7 @@ def get_current_pid_namespace() -> str:
 
 
 def canonical_binary_name(name: Any) -> str:
+    """Trim the supplied name and take the filename when given a path to a program."""
     name = str(name or "").strip()
     if "/" in name or "\\" in name or name.startswith("~"):
         return Path(name).expanduser().name
@@ -65,7 +67,7 @@ def canonical_binary_name(name: Any) -> str:
 
 
 class ModelWithHealthStats(models.Model):
-    # Abstract Django model that counts successes and failures. Subclasses must supply a `modified_at` field.
+    """Inherit the success and failure counters and provide a `modified_at` field. Record each outcome with `increment_health_stats()`."""
 
     num_uses_failed = models.PositiveIntegerField(default=0)
     num_uses_succeeded = models.PositiveIntegerField(default=0)
@@ -95,9 +97,10 @@ class ModelWithHealthStats(models.Model):
 
 
 def sanitize_machine_config(config: dict[str, Any] | None, *, lib_dir: str | Path | None = None) -> dict[str, Any]:
-    # Return a copy of machine settings without empty or missing `*_BINARY` paths.
-    #
-    # Bare command names and existing paths outside the library directory are preserved.
+    """Return a copy of machine settings without empty or missing `*_BINARY` paths.
+
+    Bare command names and existing paths outside the library directory are preserved.
+    """
     if not isinstance(config, dict):
         return {}
 
@@ -181,7 +184,6 @@ class Machine(ModelWithHealthStats):
     def needs_recheck(self):
         return timezone.now() >= self.modified_at + timedelta(seconds=MACHINE_RECHECK_INTERVAL)
 
-    # api: ignore
     def reconcile_config(self):
         """Override this method to apply external settings when the local machine is first loaded."""
 

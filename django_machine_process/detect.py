@@ -164,9 +164,10 @@ def _disk_io(data_dir: Path, stats: dict[str, Any], previous: dict[str, Any] | N
 
 
 def get_live_system_stats(data_dir: Path, *, subdir: str | None = None, previous: dict[str, Any] | None = None) -> dict[str, Any]:
-    # Sample CPU, memory and disk use for a background monitor.
-    #
-    # Pass the previous result to calculate changes such as disk transfer rates.
+    """Sample CPU, memory and disk use for a background monitor.
+
+    Pass the previous result to calculate changes such as disk transfer rates.
+    """
     sampled_at = time.time()
     stats: dict[str, Any] = {"sampled_at": sampled_at, "io": None}
     try:
@@ -381,9 +382,10 @@ def get_dns_server(*, env_root=None) -> str:
 
 
 def get_host_network(*, env_root=None) -> dict[str, Any]:
-    # Find the active network interface and its local, public and DNS addresses.
-    #
-    # Public IP detection can contact external services.
+    """Find the active network interface and its local, public and DNS addresses.
+
+    Public IP detection can contact external services.
+    """
     default_gateway_local_ip = get_local_ip()
     gateways = psutil.net_if_addrs()
 
@@ -408,7 +410,7 @@ def get_host_network(*, env_root=None) -> dict[str, Any]:
 
 
 def get_os_info() -> dict[str, Any]:
-    # Return operating system and architecture details for a machine record.
+    """Return operating system and architecture details for a machine record."""
     os_release = platform.release()
     if platform.system().lower() == "darwin":
         os_release = "macOS " + platform.mac_ver()[0]
@@ -431,16 +433,17 @@ def get_os_info() -> dict[str, Any]:
 
 
 def read_pressure(path: Path, signal: str) -> tuple[int, float]:
-    # Read a Linux pressure file for `some` or `full` stalls.
-    #
-    # Return total stalled microseconds and the ten-second average percentage.
+    """Read a Linux pressure file for `some` or `full` stalls.
+
+    Return total stalled microseconds and the ten-second average percentage.
+    """
     line = next(line for line in path.read_text().splitlines() if line.startswith(f"{signal} "))
     fields = dict(field.split("=", 1) for field in line.split()[1:])
     return int(fields["total"]), float(fields["avg10"])
 
 
 def get_host_stats(*, package_dir=PACKAGE_DIR, tmp_dir: str | None = None) -> dict[str, Any]:
-    # Collect machine statistics, including CPU, memory and disk space for program and temporary files.
+    """Collect machine statistics, including CPU, memory and disk space for program and temporary files."""
     global _host_cpu_sample
 
     try:
@@ -503,9 +506,10 @@ def get_host_stats(*, package_dir=PACKAGE_DIR, tmp_dir: str | None = None) -> di
 
 
 def get_host_guid() -> str:
-    # Return a machine identifier derived from the system ID and processor architecture.
-    #
-    # If the system ID is unavailable, the hostname takes its place.
+    """Return a machine identifier derived from the system ID and processor architecture.
+
+    If the system ID is unavailable, the hostname takes its place.
+    """
     import hashlib
 
     try:

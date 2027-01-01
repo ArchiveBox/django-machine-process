@@ -153,6 +153,18 @@ row to build the provider diagram. The links use the Django admin URLs for your
 
 [`from django_machine_process.models import Machine`](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L130)
 
+```text
+class Machine(ModelWithHealthStats):
+    @classmethod
+    def identity_filter(cls, guid): ...
+    def needs_recheck(self): ...
+    @classmethod
+    def current_readonly(cls, *, fields: Iterable[str] | None = None) -> Self | None: ...
+    @classmethod
+    def current(cls) -> Self: ...
+    def save(self, *args, **kwargs): ...
+```
+
 Subclass this model to identify the computer that runs each command.
 
 Call [`Machine.current()`](#machinecurrent) before creating a process. On first use it looks up the host ID, creates a row
@@ -165,19 +177,21 @@ Find the local machine without registering it.
 
 Returns `None` if absent. Supply field names to load only those fields and the machine identifier.
 
-`current_readonly(*, fields: Iterable[str] | None = None) -> Self | None`
-
 #### `Machine.current`
 
 Get or register the local machine.
 
 The first call checks for stale hardware details and later calls reuse the cached instance.
 
-`current() -> Self`
-
 ### `NetworkInterface`
 
 [`from django_machine_process.models import NetworkInterface`](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L286)
+
+```text
+class NetworkInterface(ModelWithHealthStats):
+    @classmethod
+    def current(cls, refresh: bool = False) -> Self: ...
+```
 
 Subclass this model to record which network a machine used.
 
@@ -191,11 +205,25 @@ Return the latest known interface for this machine.
 
 If none exists, discover it. Set `refresh=True` to repeat detection when the cached information is old.
 
-`current(refresh: bool = False) -> Self`
-
 ### `Binary`
 
 [`from django_machine_process.models import Binary`](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L407)
+
+```text
+class Binary(ModelWithHealthStats):
+    @property
+    def is_valid(self) -> bool: ...
+    @property
+    def can_install(self) -> bool: ...
+    @cached_property
+    def binary_info(self) -> dict: ...
+    @property
+    def output_dir(self): ...
+    @classmethod
+    def from_json(cls, record: dict[str, Any], overrides: dict[str, Any] | None = None): ...
+    def symlink_to_lib_bin(self, lib_bin_dir: str | Path) -> Path | None: ...
+    def symlink_to_lib_bin_after_commit(self, lib_bin_dir: str | Path) -> None: ...
+```
 
 Subclass this model to track installed programs and pending installations per machine.
 
@@ -214,11 +242,95 @@ Pass a dictionary with `name` and either `abspath` for an installed program or `
 installation. This creates or updates the local machine’s record and returns it, or returns `None` for
 incomplete input.
 
-`from_json(record: dict[str, Any], overrides: dict[str, Any] | None = None)`
-
 ### `Process`
 
 [`from django_machine_process.models import Process`](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L794)
+
+```text
+class Process(models.Model):
+    @classmethod
+    def current_env(cls): ...
+    def unowned_exit_code(self) -> int: ...
+    def save(self, *args, **kwargs): ...
+    def get_process_env_value(self, key): ...
+    @property
+    def cmd_version(self) -> str: ...
+    @property
+    def bin_abspath(self) -> str: ...
+    def safe_update(
+        self, update_fields: dict[str, Any], *, refresh: bool = True,
+        extra_filter: dict[str, Any] | None = None,
+    ) -> bool: ...
+    def update_and_requeue(self, **kwargs) -> bool: ...
+    def mark_running(
+        self, *, process_type: str | None = None, pwd: str | Path | None = None,
+        worker_type: str = '', timeout: int | None = None, **fields: object,
+    ) -> None: ...
+    def heartbeat(self) -> None: ...
+    def mark_exited(self, *, exit_code: int = 0) -> None: ...
+    @classmethod
+    def current_readonly(cls) -> Self | None: ...
+    @classmethod
+    def current(cls) -> Self: ...
+    @classmethod
+    def cleanup_stale_running(cls, machine: Machine | None = None) -> int: ...
+    @property
+    def root(self) -> Self: ...
+    @property
+    def ancestors(self) -> list[Self]: ...
+    @property
+    def depth(self) -> int: ...
+    def get_descendants(self, include_self: bool = False): ...
+    @property
+    def shares_pid_namespace(self) -> bool: ...
+    @property
+    def proc(self) -> psutil.Process | None: ...
+    @property
+    def is_running(self) -> bool: ...
+    def is_alive(self) -> bool: ...
+    def get_memory_info(self) -> dict | None: ...
+    def get_cpu_percent(self) -> float | None: ...
+    def get_children_pids(self) -> list[int]: ...
+    @property
+    def stdout_file(self) -> Path | None: ...
+    @property
+    def stderr_file(self) -> Path | None: ...
+    @property
+    def runtime_dir(self) -> Path | None: ...
+    def tail_stdout(self, lines: int = 50, follow: bool = False): ...
+    def tail_stderr(self, lines: int = 50, follow: bool = False): ...
+    def pipe_stdout(self, lines: int = 10, follow: bool = True): ...
+    def pipe_stderr(self, lines: int = 10, follow: bool = True): ...
+    def ensure_log_files(self) -> None: ...
+    def launch(
+        self, background: bool = False, cwd: str | None = None, *,
+        stdin: bytes | None = None,
+    ) -> Self: ...
+    def kill(self, signal_num: int = 15) -> bool: ...
+    def read_logs(self): ...
+    def poll(self) -> int | None: ...
+    def wait(self, timeout: int | None = None) -> int: ...
+    def terminate(self, graceful_timeout: float = 5.0) -> bool: ...
+    def kill_tree(self, graceful_timeout: float = 2.0) -> int: ...
+    def kill_children_db(self) -> int: ...
+    @classmethod
+    def get_running(
+        cls, process_type: str | None = None, machine: Machine | None = None,
+    ) -> QuerySet[Process]: ...
+    @classmethod
+    def get_running_count(
+        cls, process_type: str | None = None, machine: Machine | None = None,
+    ) -> int: ...
+    @classmethod
+    def stop_all(
+        cls, process_type: str | None = None, machine: Machine | None = None,
+        graceful: bool = True,
+    ) -> int: ...
+    @classmethod
+    def get_next_worker_id(
+        cls, process_type: str = 'worker', machine: Machine | None = None,
+    ) -> int: ...
+```
 
 Each [process record](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py) stores the argument list in `cmd` and a directory for `stdout.log` and `stderr.log` in `pwd`. Set `parent` to link related runs. Pass `cwd` to [`launch()`](#processlaunch) to run a command in a different directory.
 
@@ -244,25 +356,17 @@ for line in check.tail_stdout(lines=20):
 
 Mark the record as running, clear its retry time and save any supplied details about its role.
 
-`mark_running(*, process_type=None, pwd=None, worker_type='', timeout=None, **fields)`
-
 #### `Process.heartbeat`
 
 Update the modification time so monitors can see that a worker is still active.
-
-`heartbeat() -> None`
 
 #### `Process.mark_exited`
 
 Record the exit code and end time, then clear the retry time.
 
-`mark_exited(*, exit_code: int = 0) -> None`
-
 #### `Process.current_readonly`
 
 Return the cached record for the current process, or `None` if it has not registered in this interpreter.
-
-`current_readonly() -> Self | None`
 
 #### `Process.current`
 
@@ -272,21 +376,15 @@ The first call matches the process ID and start time against saved records or cr
 command, machine and parent. Later calls reuse that record. Call [`mark_exited()`](#processmark_exited) on shutdown to save the
 exit code and end time.
 
-`current() -> Self`
-
 #### `Process.cleanup_stale_running`
 
 Mark stale process records as exited and return the number updated.
 
 Run this periodically on each machine to reconcile interrupted jobs.
 
-`cleanup_stale_running(machine: Machine | None = None) -> int`
-
 #### `Process.get_descendants`
 
 Return a Django queryset of all recorded children and their descendants.
-
-`get_descendants(include_self: bool = False)`
 
 #### `Process.is_running`
 
@@ -296,25 +394,17 @@ Check the live local process. For a different machine or process ID namespace, u
 
 Return resident and virtual memory in bytes as `rss` and `vms`, or `None` if unavailable.
 
-`get_memory_info() -> dict | None`
-
 #### `Process.get_cpu_percent`
 
 Sample local CPU use for a tenth of a second. Return a percentage or `None` if unavailable.
-
-`get_cpu_percent() -> float | None`
 
 #### `Process.tail_stdout`
 
 Yield recent lines of standard output. Use `follow=True` to keep waiting for new lines.
 
-`tail_stdout(lines: int = 50, follow: bool = False)`
-
 #### `Process.tail_stderr`
 
 Yield recent lines of standard error. Use `follow=True` to keep waiting for new lines.
-
-`tail_stderr(lines: int = 50, follow: bool = False)`
 
 #### `Process.launch`
 
@@ -324,15 +414,11 @@ The default call waits for completion and saves `stdout`, `stderr` and `exit_cod
 `background=True` to return after startup, then call [`poll()`](#processpoll) or [`wait()`](#processwait) to record completion. Only
 foreground commands accept `stdin` bytes.
 
-`launch(background=False, cwd=None, *, stdin=None)`
-
 #### `Process.poll`
 
 Check a background command without waiting.
 
 Return `None` while it runs. On completion, save the logs, end time and exit code, then return the code.
-
-`poll() -> int | None`
 
 #### `Process.wait`
 
@@ -341,15 +427,11 @@ Wait for a background command and record its result through [`poll()`](#processp
 Return the exit code or raise `TimeoutError` when the limit in seconds expires. The default limit comes
 from the process record.
 
-`wait(timeout: int | None = None) -> int`
-
 #### `Process.terminate`
 
 Ask a local process to stop, then force it to exit after the timeout in seconds.
 
 Mark the row as exited and return whether the operation succeeded.
-
-`terminate(graceful_timeout: float = 5.0) -> bool`
 
 #### `Process.kill_tree`
 
@@ -357,11 +439,25 @@ Stop this local process and its operating system descendants together.
 
 Allow `graceful_timeout` seconds before forcing exit and return the number stopped.
 
-`kill_tree(graceful_timeout: float = 2.0) -> int`
-
 ### `ConfigSet`
 
 [`from django_machine_process.models import ConfigSet`](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L2078)
+
+```text
+class ConfigSet(models.Model):
+    @property
+    def machine(self) -> Machine: ...
+    def save(self, *args, **kwargs): ...
+    def delete(self, *args, **kwargs): ...
+    @staticmethod
+    def overrides(config, inherited): ...
+    @classmethod
+    def from_config(
+        cls, config: dict, *, created_from_label: str, created_from=None,
+        parent: ConfigSet | None = None,
+    ) -> Self: ...
+    def get_config(self) -> dict: ...
+```
 
 Subclass this model to keep an append-only history of the settings used by each run.
 
@@ -375,11 +471,7 @@ Pass all current settings and a label identifying their source.
 If you supply a parent, this saves only changed values and the names of removed keys. It excludes keys
 marked sensitive and returns the new record.
 
-`from_config(config, *, created_from_label, created_from=None, parent=None)`
-
 #### `ConfigSet.get_config`
 
 Rebuild the saved configuration by applying overrides and removals in order from the root.
 Read saved values because callers may have edited a dict in memory.
-
-`get_config() -> dict`

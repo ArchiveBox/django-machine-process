@@ -4,24 +4,22 @@
 ![Django 6.0+](https://img.shields.io/badge/Django-6.0%2B-0C4B33?logo=django&logoColor=white)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-306998?logo=python&logoColor=white)
 
-⚙️ **Run commands from Django and keep a searchable history in the admin.** Each run records the machine, command, start time, exit code and output. You can see which version of a program ran after the process has exited and the operating system has reused its ID.
+⚙️ **Run commands, monitor processes and search past runs in Django admin.**
 
 ![Searchable Django admin history of commands that package and verify files](https://raw.githubusercontent.com/ArchiveBox/django-machine-process/main/docs/images/processes.png)
 
-- **Investigate a failed run.** Filter by exit code, status or machine. Search commands, working directories, output and the environment each run used.
-- **Trace a process tree.** Follow a parent command to its children, the program it used and the provider that installed it. Compare hardware, operating system and network details across machines.
-- **Watch long jobs.** Launch in the background, follow both log files and sample local CPU and memory use. Operators can stop one process or a selection in the admin.
-- **Recover after a restart.** Reconcile stale running records with local processes. Process IDs, start times and PID namespaces help distinguish a new process from an old one.
-- **Reconstruct settings.** Share a saved configuration across runs. Each revision stores only changes and removed keys, leaving earlier values available for comparison.
+- Compare commands, program versions, settings and output across runs.
+- Filter by machine or exit code and trace related processes.
+- Follow logs and monitor CPU and memory usage.
+- Stop individual processes or several at once.
 
 ```mermaid
 flowchart LR
-    Machine -->|runs| Process
-    Machine -->|has| Binary
-    Binary -->|used by| Process
-    NetworkInterface --> Process
-    ConfigSet --> Process
-    Process -->|starts| Child[Child process]
+    Machine -->|runs| Command
+    Program[Program version] --> Command
+    Settings --> Command
+    Command --> Output[Output and exit code]
+    Command -->|starts| Child[Child process]
 ```
 
 1. **Install**
@@ -36,7 +34,7 @@ flowchart LR
    INSTALLED_APPS += ["django_machine_process", "jobs"]
    ```
 
-3. **[`jobs/models.py`](https://github.com/ArchiveBox/django-machine-process/blob/main/tests/jobs/models.py)** · Django creates the tables in your app. Keep all five models together so Django can connect their foreign keys.
+3. **[`jobs/models.py`](https://github.com/ArchiveBox/django-machine-process/blob/main/tests/jobs/models.py)** · Define all five models in the same Django app.
 
    ```python
    from django_machine_process import models
@@ -114,7 +112,7 @@ INSTALLED_APPS += ["django_admin_change_form"]
 
 ![A completed process links to the machine and OpenSSL version it used](https://raw.githubusercontent.com/ArchiveBox/django-machine-process/main/docs/images/process.png)
 
-**Binary** · Inspect the program’s path, version and installation state. Follow its links to recent commands.
+**Binary** · Check the installed program’s location, version and recent commands.
 
 ![OpenSSL installation with its version, installation state and linked process](https://raw.githubusercontent.com/ArchiveBox/django-machine-process/main/docs/images/binary.png)
 
@@ -131,7 +129,7 @@ INSTALLED_APPS += ["django_admin_change_form"]
 - **[Machine](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L131)** · `Machine.current()` identifies the host and updates stale hardware and operating system details. `current_readonly()` looks up an existing record.
 - **[NetworkInterface](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L285)** · `NetworkInterface.current()` records local and public IP addresses and DNS servers. Public address detection can contact an external service.
 - **[Binary](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L405)** · Pass `name` and `abspath` to `Binary.from_json()` for an installed program or `name` and `binproviders` to queue installation. Save the version and checksum to distinguish different installations.
-- **[ConfigSet](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L2066)** · `ConfigSet.from_config()` records the source of a run’s settings and excludes fields marked sensitive. Pass a parent to store changes and removed keys. `get_config()` rebuilds the earlier values even after defaults change.
+- **[ConfigSet](https://github.com/ArchiveBox/django-machine-process/blob/main/django_machine_process/models.py#L2066)** · `ConfigSet.from_config()` records a run’s settings and their sources, excluding sensitive fields. Pass a parent to track changes. Use `get_config()` to read the settings from a previous run.
 
 ### `Process`
 
